@@ -12,7 +12,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/cloud-ss.XXXXXX")"
+# socket を bind するので、sandbox が Unix socket を許す $TMPDIR/sock の下に置く（allowUnixSockets）
+mkdir -p "${TMPDIR:-/tmp}/sock"
+TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/sock/cloud-ss.XXXXXX")"
 trap 'rm -rf "$TMPROOT"' EXIT
 
 PASS=0
