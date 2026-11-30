@@ -18,6 +18,8 @@
 #   6. keeps_real_file                    - dotfiles に無い名前の実ファイルは残る
 #   7. links_private_config               - private repo の account-map.json と
 #                                           agent-vault-gh/<account>/hosts.yml が symlink される
+#   7b. links_ssh_config_with_backup      - private repo の ssh/config が ~/.ssh/config に symlink され、
+#                                           既存の実ファイルは config.bak.<日時> に退避される
 #   8. skips_private_config_when_absent   - private repo が無ければ何も張らない（エラーなし）
 #   9. box_excludes_bins                  - box 構成（home-manager/grokbot-linux/default.nix）の除外指定では
 #                                           docker / dotfiles-apply / dotfiles-sync が張られず、他の bin は張られる
@@ -81,9 +83,11 @@ run_block() {
   if [ "$#" -ge 3 ]; then
     exclude_env=("CLAUDE_BIN_EXCLUDE=$3")
   fi
+  # shellcheck disable=SC2016 # 意図的: $1 は子の bash -c 側で展開させる
   env -u CLAUDE_BIN_EXCLUDE ${exclude_env[@]+"${exclude_env[@]}"} \
     DOTFILES_CLAUDE="$dotfiles_claude" CLAUDE_DIR="$claude_dir" \
     DOTFILES_PRIVATE="$root/dotfiles-private" VAULT_GH_DIR="$root/home/.config/agent-vault-gh" \
+    SSH_DIR="$root/home/.ssh" \
     bash -c 'set -eu; source "$1"' _ "$TMPROOT/block.sh"
 }
 
@@ -103,6 +107,9 @@ echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.test.sh"
 echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.bats"
 echo '{"orgs":{}}' >"$DOTFILES_PRIVATE/account-map.json"
 echo 'github.com: {}' >"$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml"
+mkdir -p "$DOTFILES_PRIVATE/ssh" "$TMPROOT/s1/home/.ssh"
+echo 'Host private' >"$DOTFILES_PRIVATE/ssh/config"
+echo 'Host original' >"$TMPROOT/s1/home/.ssh/config"
 run_block "$DOTFILES_CLAUDE" "$CLAUDE_DIR" >"$TMPROOT/s1.out" 2>&1 || true
 
 if [ -L "$CLAUDE_DIR/bin/account-exec" ] && [ "$(readlink "$CLAUDE_DIR/bin/account-exec")" = "$DOTFILES_CLAUDE/bin/account-exec" ] &&
@@ -127,6 +134,16 @@ if [ -L "$CLAUDE_DIR/account-map.json" ] && [ "$(readlink "$CLAUDE_DIR/account-m
   pass "links_private_config"
 else
   fail "links_private_config" "private repo からの symlink が期待通りでない (out=$(cat "$TMPROOT/s1.out"); ls=$(ls -lR "$TMPROOT/s1/home" 2>&1))"
+fi
+
+SSH_T="$TMPROOT/s1/home/.ssh"
+ssh_backups=("$SSH_T"/config.bak.*)
+if [ -L "$SSH_T/config" ] && [ "$(readlink "$SSH_T/config")" = "$DOTFILES_PRIVATE/ssh/config" ] &&
+  [ "${#ssh_backups[@]}" -eq 1 ] && [ -f "${ssh_backups[0]}" ] && [ "$(cat "${ssh_backups[0]}")" = "Host original" ] &&
+  [ -n "$(find "$SSH_T" -maxdepth 0 -perm 700)" ]; then
+  pass "links_ssh_config_with_backup"
+else
+  fail "links_ssh_config_with_backup" ".ssh/config の symlink か既存ファイルの退避が期待通りでない (out=$(cat "$TMPROOT/s1.out"); ls=$(ls -la "$SSH_T" 2>&1))"
 fi
 
 # ---------------------------------------------------------------------------
@@ -180,7 +197,7 @@ else
 fi
 
 if [ "$s4_rc" -eq 0 ] && [ ! -e "$CLAUDE_DIR/account-map.json" ] && [ ! -L "$CLAUDE_DIR/account-map.json" ] &&
-  [ ! -e "$TMPROOT/s4/home/.config/agent-vault-gh" ]; then
+  [ ! -e "$TMPROOT/s4/home/.config/agent-vault-gh" ] && [ ! -e "$TMPROOT/s4/home/.ssh" ]; then
   pass "skips_private_config_when_absent"
 else
   fail "skips_private_config_when_absent" "private repo 不在時にエラー終了 (rc=$s4_rc) または symlink が作られた (out=$(cat "$TMPROOT/s4.out"))"
