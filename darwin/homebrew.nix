@@ -2,6 +2,13 @@
 let
   # yuji_naramoto の MacBook では App Store のアプリを使わないので入れない
   installMasApps = username != "yuji_naramoto";
+  # yuji_naramoto の MacBook ではこれらの cask を入れない (brew bundle でインストールに失敗するため)
+  excludedCasks = lib.optionals (username == "yuji_naramoto") [
+    "box-drive"
+    "google-chrome"
+    "onedrive"
+    "zoom"
+  ];
 in
 {
   # Homebrewの統合設定
@@ -32,38 +39,40 @@ in
         restart_service = "changed";
       }
     ];
-    casks = [
-      # インストールするCaskアプリケーションのリスト
-      # Antigravity 2.0 のデスクトップアプリ（旧エディタは別 cask の antigravity-ide）
-      "antigravity"
-      "box-drive"
-      "box-tools"
-      "chatgpt"
-      "claude"
-      "deepl"
-      "font-hack-nerd-font"
-      "google-chrome"
-      "google-drive"
-      "google-japanese-ime"
-      "ghostty"
-      "hhkb"
-      "jump-desktop-connect"
-      "monitorcontrol"
-      "microsoft-teams"
-      "obsidian"
-      "onedrive"
-      "orbstack"
-      "postman"
-      "raycast"
-      "sequel-ace"
-      "setapp"
-      "slack"
-      "zoom"
-      "1password"
-      "1password-cli"
-    ]
-    # 個人機（naramotoyuuji の MacBook と、同じユーザー名の Mac Studio）にだけ入れる
-    ++ lib.optional (username == "naramotoyuuji") "grok-bot";
+    casks = lib.subtractLists excludedCasks (
+      [
+        # インストールするCaskアプリケーションのリスト
+        # Antigravity 2.0 のデスクトップアプリ（旧エディタは別 cask の antigravity-ide）
+        "antigravity"
+        "box-drive"
+        "box-tools"
+        "chatgpt"
+        "claude"
+        "deepl"
+        "font-hack-nerd-font"
+        "google-chrome"
+        "google-drive"
+        "google-japanese-ime"
+        "ghostty"
+        "hhkb"
+        "jump-desktop-connect"
+        "monitorcontrol"
+        "microsoft-teams"
+        "obsidian"
+        "onedrive"
+        "orbstack"
+        "postman"
+        "raycast"
+        "sequel-ace"
+        "setapp"
+        "slack"
+        "zoom"
+        "1password"
+        "1password-cli"
+      ]
+      # 個人機（naramotoyuuji の MacBook と、同じユーザー名の Mac Studio）にだけ入れる
+      ++ lib.optional (username == "naramotoyuuji") "grok-bot"
+    );
     masApps = lib.optionalAttrs installMasApps {
       # Mac App Storeからインストールするアプリケーションのリスト
       "1Password for Safari" = 1569813296;
