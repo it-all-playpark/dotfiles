@@ -12,8 +12,13 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/cloud-ss.XXXXXX")"
-trap 'rm -rf "$TMPROOT"' EXIT
+TMPDIR_BASE="${TMPDIR:-/tmp}"
+TMPDIR_BASE="${TMPDIR_BASE%/}"
+TMPROOT="$(mktemp -d "$TMPDIR_BASE/cloud-ss.XXXXXX")"
+# socket は sandbox が bind を許す $TMPDIR/sock の下に作る（allowUnixSockets は $TMPDIR 全体を開けない）
+mkdir -p "$TMPDIR_BASE/sock"
+SOCK_DIR="$(mktemp -d "$TMPDIR_BASE/sock/css-XXXXXX")"
+trap 'rm -rf "$TMPROOT" "$SOCK_DIR"' EXIT
 
 PASS=0
 FAIL=0
@@ -61,7 +66,7 @@ run_hook() {
   set +e
   PATH="$FAKEBIN:$PATH" CLAUDE_CODE_REMOTE="$2" FAKE_DOCKERD_MODE="$3" \
     FAKE_DOCKERD_LOG="$dir/calls" FAKE_MKSOCK="$TMPROOT/mksock.py" \
-    CLOUD_DOCKER_SOCK="$dir/d.sock" CLOUD_DOCKERD_WAIT_SECONDS="${WAIT:-5}" CLOUD_DOCKERD_LOG="$dir/dockerd.log" \
+    CLOUD_DOCKER_SOCK="$SOCK_DIR/$1.sock" CLOUD_DOCKERD_WAIT_SECONDS="${WAIT:-5}" CLOUD_DOCKERD_LOG="$dir/dockerd.log" \
     bash "$HOOK" >"$dir/out" 2>"$dir/err"
   RC=$?
   set -e
@@ -78,7 +83,7 @@ fi
 
 # --- 2. skips_when_socket_exists ---
 mkdir -p "$TMPROOT/c2"
-python3 "$TMPROOT/mksock.py" "$TMPROOT/c2/d.sock"
+python3 "$TMPROOT/mksock.py" "$SOCK_DIR/c2.sock"
 run_hook c2 true socket
 if [ "$RC" -eq 0 ] && [ ! -s "$TMPROOT/c2/calls" ]; then
   pass "skips_when_socket_exists"
@@ -88,7 +93,7 @@ fi
 
 # --- 3. starts_dockerd ---
 run_hook c3 true socket
-if [ "$RC" -eq 0 ] && [ "$(wc -l <"$TMPROOT/c3/calls" | tr -d ' ')" = 1 ] && [ -S "$TMPROOT/c3/d.sock" ] && [ ! -s "$TMPROOT/c3/err" ]; then
+if [ "$RC" -eq 0 ] && [ "$(wc -l <"$TMPROOT/c3/calls" | tr -d ' ')" = 1 ] && [ -S "$SOCK_DIR/c3.sock" ] && [ ! -s "$TMPROOT/c3/err" ]; then
   pass "starts_dockerd"
 else
   fail "starts_dockerd" "rc=$RC calls=$(cat "$TMPROOT/c3/calls") err=$(cat "$TMPROOT/c3/err")"
