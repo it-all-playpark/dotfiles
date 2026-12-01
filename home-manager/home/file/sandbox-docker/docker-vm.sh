@@ -11,6 +11,10 @@
 # 決められないもの（stdin・URL の context、読めない Dockerfile）は何もせず渡す。compose の build は拾わない
 set -uo pipefail
 
+# 叩く docker CLI。nix の docker-vm（sandbox-docker.nix）は nix の docker-client を渡すので、OrbStack 等が
+# PATH に置く docker には頼らない。未指定なら PATH の docker
+docker="${DOCKER_VM_DOCKER:-docker}"
+
 warn() {
   echo "docker-vm: $*" >&2
 }
@@ -39,11 +43,11 @@ case "${args[i]-}" in
 build) i=$((i + 1)) ;;
 buildx | image)
   if [ "${args[i + 1]-}" != build ]; then
-    exec docker "$@"
+    exec "${docker}" "$@"
   fi
   i=$((i + 2))
   ;;
-*) exec docker "$@" ;;
+*) exec "${docker}" "$@" ;;
 esac
 
 # 2. build のオプション。値を取るものは値を読み飛ばし、残りの非オプションを context とする
@@ -105,22 +109,22 @@ done
 
 if [ "${pull}" = 1 ]; then
   warn "--pull では Mac 側の docker CLI がレジストリのトークンを取りにいくので、sandbox 内では失敗しうる（先に docker-vm pull して --pull を外す）"
-  exec docker "$@"
+  exec "${docker}" "$@"
 fi
 
 if [ "${#contexts[@]}" -ne 1 ]; then
-  exec docker "$@"
+  exec "${docker}" "$@"
 fi
 context="${contexts[0]}"
 case "${context}" in
-- | *://* | git@* | github.com/*) exec docker "$@" ;;
+- | *://* | git@* | github.com/*) exec "${docker}" "$@" ;;
 esac
 case "${dockerfile}" in
--) exec docker "$@" ;;
+-) exec "${docker}" "$@" ;;
 "") dockerfile="${context}/Dockerfile" ;;
 esac
 if [ ! -f "${dockerfile}" ] || [ ! -r "${dockerfile}" ]; then
-  exec docker "$@"
+  exec "${docker}" "$@"
 fi
 
 # 3. Dockerfile を命令の列にする。先頭の parser directive から # syntax= を取り、行継続（行末の \）をつなぎ、
@@ -296,12 +300,12 @@ if [ -n "${platform}" ]; then
   pull_opts=(--platform "${platform}")
 fi
 for ref in "${refs[@]}"; do
-  if [ -z "${platform}" ] && docker "${global[@]}" image inspect -- "${ref}" >/dev/null 2>&1; then
+  if [ -z "${platform}" ] && "${docker}" "${global[@]}" image inspect -- "${ref}" >/dev/null 2>&1; then
     continue
   fi
-  if ! docker "${global[@]}" pull "${pull_opts[@]}" -- "${ref}" >&2; then
+  if ! "${docker}" "${global[@]}" pull "${pull_opts[@]}" -- "${ref}" >&2; then
     warn "pull に失敗した（build はそのまま続ける）: ${ref}"
   fi
 done
 
-exec docker "$@"
+exec "${docker}" "$@"

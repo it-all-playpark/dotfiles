@@ -713,7 +713,7 @@ EOF
   # Dockerfile の無いディレクトリで走らせる（build の前の inspect / pull を挟まない）
   mkdir -p "${TMPROOT}/empty"
   run_docker_vm() {
-    [ -n "${out}" ] && (cd "${TMPROOT}/empty" && PATH="${TMPROOT}/fakebin:${PATH}" "$@" "${out}/bin/docker-vm" build -t x . 2>&1)
+    [ -n "${out}" ] && (cd "${TMPROOT}/empty" && DOCKER_VM_DOCKER="${TMPROOT}/fakebin/docker" "$@" "${out}/bin/docker-vm" build -t x . 2>&1)
   }
   got_full="$(run_docker_vm env -u BUILDX_CONFIG || true)"
   got="$(head -n 2 <<<"${got_full}")"
@@ -740,18 +740,18 @@ EOF
   # docker_vm_container_proxy: docker-vm は Mac の docker CLI なので、コンテナと build の RUN に入るプロキシは
   # docker-vm の DOCKER_CONFIG の proxies から決まる（VM 側の ~/.docker/config.json は読まれない）。
   # 呼び出し側の DOCKER_CONFIG に関わらず、proxies.default が vm-egress-proxy（deny.go の proxyAddress）で、
-  # buildx を ~/.docker/cli-plugins から探す config に向ける
+  # plugin は nix の buildx / compose だけから探す（OrbStack が置く ~/.docker/cli-plugins を見ない）
   # ---------------------------------------------------------------------------
   echo "- docker_vm_container_proxy"
   got_full="$(run_docker_vm env DOCKER_CONFIG="${TMPROOT}/my-docker" || true)"
   docker_config="$(sed -n 's/^DOCKER_CONFIG=//p' <<<"${got_full}")"
   got=""
   if [ -f "${docker_config}/config.json" ]; then
-    got="$(jq -c '{proxies, cliPluginsExtraDirs}' "${docker_config}/config.json")"
+    got="$(jq -c '{proxies, cliPlugins: [.cliPluginsExtraDirs[] | ltrimstr("/nix/store/") | sub("^[^-]+-"; "") | sub("-[0-9][^/]*"; "")]}' "${docker_config}/config.json")"
   fi
-  want="$(jq -cn --arg p "http://${proxy_address}" --arg n "localhost,127.0.0.1,::1" --arg d "${home}/.docker/cli-plugins" '{
+  want="$(jq -cn --arg p "http://${proxy_address}" --arg n "localhost,127.0.0.1,::1" '{
     proxies: {default: {httpProxy: $p, httpsProxy: $p, noProxy: $n}},
-    cliPluginsExtraDirs: [$d]
+    cliPlugins: ["docker-buildx/libexec/docker/cli-plugins", "docker-compose/libexec/docker/cli-plugins"]
   }')"
   if [ -n "${proxy_address}" ] && [ -n "${home}" ] && [ "${got}" = "${want}" ]; then
     pass "docker_vm_container_proxy"
@@ -801,7 +801,7 @@ EOF
   if [ -n "${out}" ]; then
     (cd "${TMPROOT}/vm/pass" && FAKE_LOG="${TMPROOT}/vm-calls" FAKE_PRESENT="" FAKE_PULL_FAIL="" \
       FAKE_DOCKER="${TMPROOT}/vmbin/docker" DOCKER_CONFIG_LOG="${TMPROOT}/vm-config" \
-      PATH="${TMPROOT}/vmbin-env:${PATH}" "${out}/bin/docker-vm" build -t x . >/dev/null 2>&1) || true
+      DOCKER_VM_DOCKER="${TMPROOT}/vmbin-env/docker" "${out}/bin/docker-vm" build -t x . >/dev/null 2>&1) || true
   fi
   vm_socket="unix://${home}/.lima/sandbox-docker/sock/docker.sock"
   want="--host ${vm_socket} image inspect -- alpine:3.18.6
@@ -812,6 +812,30 @@ EOF
     pass "docker_vm_pulls_via_vm"
   else
     fail "docker_vm_pulls_via_vm" "calls=$(tr '\n' ';' <"${TMPROOT}/vm-calls") configs=$(tr '\n' ';' <"${TMPROOT}/vm-config") want_config=${docker_config:-<none>}"
+  fi
+
+  # ---------------------------------------------------------------------------
+  # docker_vm_cli_from_nix: docker-vm は PATH に docker が無くても（OrbStack を入れていない Mac でも）動く。
+  # CLI 本体と buildx / compose plugin は nix のものを使う。どれも daemon に繋がないサブコマンドで確かめる
+  # ---------------------------------------------------------------------------
+  echo "- docker_vm_cli_from_nix"
+  got=""
+  if [ -n "${out}" ]; then
+    for sub in "--version" "buildx version" "compose version"; do
+      # shellcheck disable=SC2086 # sub はサブコマンドと引数に分ける
+      if (cd "${TMPROOT}/empty" && env -u DOCKER_VM_DOCKER PATH=/usr/bin:/bin BUILDX_CONFIG="${TMPROOT}/buildx-nix" \
+        "${out}/bin/docker-vm" ${sub} >/dev/null 2>"${TMPROOT}/cli-err"); then
+        got+="${sub}=ok;"
+      else
+        got+="${sub}=ng($(tail -n 1 "${TMPROOT}/cli-err"));"
+      fi
+    done
+  fi
+  want="--version=ok;buildx version=ok;compose version=ok;"
+  if [ "${got}" = "${want}" ]; then
+    pass "docker_vm_cli_from_nix"
+  else
+    fail "docker_vm_cli_from_nix" "got=${got:-<none>} want=${want}"
   fi
 fi
 

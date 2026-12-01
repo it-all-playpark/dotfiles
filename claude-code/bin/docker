@@ -10,8 +10,8 @@
 # 繋ぎ先が明示されているときは socket の有無にかかわらず実体に素通しする:
 #   - サブコマンドより前のグローバルオプションに --host / -H / --context / -c がある
 #   - 環境変数 DOCKER_HOST / DOCKER_CONTEXT が空でない（docker CLI も空は未設定と同じに扱う）
-# docker-vm（sandbox-docker.nix）と docker-sb（docker-proxy.nix）は `exec docker --host …` なので、
-# この shim を通っても VM に戻らず再帰しない。
+# docker-vm（sandbox-docker.nix）と docker-sb（docker-proxy.nix）は nix の docker-client を `--host …` 付きで
+# 直接 exec するので、この shim を通らず、PATH に実体の docker が無くても動く。
 #
 # repo のテストやスクリプトには素の docker を書けばよい（RULES.md の docker-vm の項）。
 set -euo pipefail

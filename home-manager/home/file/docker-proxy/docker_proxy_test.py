@@ -518,7 +518,9 @@ class WiringTest(unittest.TestCase):
             self.nix,
             re.compile(
                 r'writeShellScriptBin "docker-sb" \'\'\s*'
-                + re.escape('exec docker --host unix://${socket} "$@"')
+                + re.escape(
+                    'exec ${pkgs.docker-client}/bin/docker --host unix://${socket} "$@"'
+                )
             ),
         )
 
