@@ -19,7 +19,8 @@ let
   # docker-vm の DOCKER_CONFIG。docker-vm は Mac の docker CLI なので、コンテナと build の RUN に入るプロキシは
   # この config.json の proxies から決まる（VM 側の ~/.docker/config.json は読まれない）。値は lima.yaml の
   # param.egressProxy / egressNoProxy と同じ（tests/sandbox-docker.test.sh で突き合わせる）。
-  # Mac の ~/.docker/config.json（OrbStack 用）は使わないので、buildx はそこの cli-plugins から探させる。
+  # Mac の ~/.docker/config.json（OrbStack 用）は使わない。CLI 本体（docker-vm の DOCKER_VM_DOCKER）と同じく
+  # buildx / compose も nix のものを使い、OrbStack が置く CLI・plugin（~/.docker/cli-plugins）には頼らない。
   # auths が空だと docker CLI は既定の credential store（macOS では PATH 上の docker-credential-osxkeychain）を
   # 選び、pull のたびにキーチェーンの index.docker.io を読みに行ってダイアログを出す。資格情報の無い
   # Docker Hub の項目を置いて config.json の auths を使わせ、Docker Hub からは匿名で pull する
@@ -30,7 +31,10 @@ let
         httpsProxy = "http://192.168.5.2:3128";
         noProxy = "localhost,127.0.0.1,::1";
       };
-      cliPluginsExtraDirs = [ "${home}/.docker/cli-plugins" ];
+      cliPluginsExtraDirs = [
+        "${pkgs.docker-buildx}/libexec/docker/cli-plugins"
+        "${pkgs.docker-compose}/libexec/docker/cli-plugins"
+      ];
       auths."https://index.docker.io/v1/" = { };
     }
   );
@@ -48,6 +52,7 @@ lib.mkIf pkgs.stdenv.isDarwin {
     (pkgs.writeShellScriptBin "docker-vm" ''
       export BUILDX_CONFIG="''${BUILDX_CONFIG:-/private/tmp/claude/docker-vm-buildx}"
       export DOCKER_CONFIG="${dockerConfig}"
+      export DOCKER_VM_DOCKER="''${DOCKER_VM_DOCKER:-${pkgs.docker-client}/bin/docker}"
       exec ${pkgs.bash}/bin/bash ${../home/file/sandbox-docker/docker-vm.sh} --host unix://${socket} "$@"
     '')
   ];

@@ -13,7 +13,7 @@ lib.mkIf pkgs.stdenv.isDarwin {
   # system df）をこのソケット経由で行う。書き込み系は docker-proxy が 403 を返すので host-exec で行う
   home.packages = [
     (pkgs.writeShellScriptBin "docker-sb" ''
-      exec docker --host unix://${socket} "$@"
+      exec ${pkgs.docker-client}/bin/docker --host unix://${socket} "$@"
     '')
   ];
 
