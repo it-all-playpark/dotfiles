@@ -235,7 +235,10 @@ in
   # 明示有効化: touch /Users/${username}/.config/dotfiles/.no-sleep-server
   # 明示無効化する場合は Mac 名から Studio を外すか、この設定を調整してから switch する。
   # nix-darwin は決まった名前の activation script しか実行しないので postActivation に入れる。
+  # それ以外の Mac も、電源 (AC) に繋いでいる間はスリープしない。バッテリー時の設定は変えない。
   system.activationScripts.postActivation.text = ''
+    /usr/bin/pmset -c sleep 0
+
     MARKER="/Users/${username}/.config/dotfiles/.no-sleep-server"
     LOCAL_HOST_NAME=$(/usr/sbin/scutil --get LocalHostName 2>/dev/null || true)
     COMPUTER_NAME=$(/usr/sbin/scutil --get ComputerName 2>/dev/null || true)
