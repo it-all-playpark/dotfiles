@@ -31,7 +31,7 @@ jobs:
           # lima-sandbox の判定で、PR の merge commit の 1 つ目の親（base）・push 前の commit と diff を取る
           fetch-depth: 2
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
