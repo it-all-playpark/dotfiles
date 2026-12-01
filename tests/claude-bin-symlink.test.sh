@@ -3,7 +3,7 @@
 # activation.setupClaudeCode の symlink 処理のうち、home-manager/lib/claude-code-symlinks.sh の
 # `# bin-symlink: begin` / `: end` と、home-manager/home/default.nix の
 # `# private-config-symlink: begin` / `: end` で囲まれたブロックを抽出し、~/.claude/bin と、
-# private repo（dotfiles-private）から張る ~/.claude/account-map.json・~/.claude/skill-config.json・~/.config/agent-vault-gh/<account>/ の
+# private repo（dotfiles-private）から張る ~/.claude/account-map.json・~/.config/skills/config.json・~/.config/agent-vault-gh/<account>/ の
 # symlink 管理ロジックを単体で検証する。
 #
 # 検証項目:
@@ -86,6 +86,7 @@ run_block() {
   env -u CLAUDE_BIN_EXCLUDE ${exclude_env[@]+"${exclude_env[@]}"} \
     DOTFILES_CLAUDE="$dotfiles_claude" CLAUDE_DIR="$claude_dir" \
     DOTFILES_PRIVATE="$root/dotfiles-private" VAULT_GH_DIR="$root/home/.config/agent-vault-gh" \
+    SKILLS_CONFIG_DIR="$root/home/.config/skills" \
     bash -c 'set -eu; source "$1"' _ "$TMPROOT/block.sh"
 }
 
@@ -105,6 +106,8 @@ echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.test.sh"
 echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.bats"
 echo '{"orgs":{}}' >"$DOTFILES_PRIVATE/account-map.json"
 echo '{"dev-flow":{"repos":{}}}' >"$DOTFILES_PRIVATE/skill-config.json"
+# 以前の置き場所（~/.claude/skill-config.json）に張った symlink は外れる
+ln -s "$DOTFILES_PRIVATE/skill-config.json" "$CLAUDE_DIR/skill-config.json"
 echo 'github.com: {}' >"$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml"
 run_block "$DOTFILES_CLAUDE" "$CLAUDE_DIR" >"$TMPROOT/s1.out" 2>&1 || true
 
@@ -125,7 +128,9 @@ else
 fi
 
 if [ -L "$CLAUDE_DIR/account-map.json" ] && [ "$(readlink "$CLAUDE_DIR/account-map.json")" = "$DOTFILES_PRIVATE/account-map.json" ] &&
-  [ -L "$CLAUDE_DIR/skill-config.json" ] && [ "$(readlink "$CLAUDE_DIR/skill-config.json")" = "$DOTFILES_PRIVATE/skill-config.json" ] &&
+  [ -L "$TMPROOT/s1/home/.config/skills/config.json" ] &&
+  [ "$(readlink "$TMPROOT/s1/home/.config/skills/config.json")" = "$DOTFILES_PRIVATE/skill-config.json" ] &&
+  [ ! -e "$CLAUDE_DIR/skill-config.json" ] && [ ! -L "$CLAUDE_DIR/skill-config.json" ] &&
   [ -L "$VAULT_GH_DIR/client/hosts.yml" ] &&
   [ "$(readlink "$VAULT_GH_DIR/client/hosts.yml")" = "$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml" ]; then
   pass "links_private_config"
@@ -184,7 +189,7 @@ else
 fi
 
 if [ "$s4_rc" -eq 0 ] && [ ! -e "$CLAUDE_DIR/account-map.json" ] && [ ! -L "$CLAUDE_DIR/account-map.json" ] &&
-  [ ! -e "$CLAUDE_DIR/skill-config.json" ] && [ ! -L "$CLAUDE_DIR/skill-config.json" ] &&
+  [ ! -e "$TMPROOT/s4/home/.config/skills" ] &&
   [ ! -e "$TMPROOT/s4/home/.config/agent-vault-gh" ]; then
   pass "skips_private_config_when_absent"
 else
