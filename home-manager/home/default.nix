@@ -154,6 +154,7 @@ in
       CLAUDE_DIR="${config.home.homeDirectory}/.claude"
       VAULT_GH_DIR="${config.home.homeDirectory}/.config/agent-vault-gh"
       SKILLS_CONFIG_DIR="${config.home.homeDirectory}/.config/skills"
+      SSH_DIR="${config.home.homeDirectory}/.ssh"
 
       # dotfiles が存在しない場合はスキップ（初回セットアップ時などを考慮）
       if [ ! -d "$DOTFILES_CLAUDE" ]; then
@@ -179,6 +180,16 @@ in
       # account-map を張らず、account-exec は既定のアカウントのまま動く。
       # - account-map.json: gh / gcloud / tofu の cwd 連動アカウント shim (bin/account-exec) が引く org → アカウントマップ
       # - agent-vault-gh/<account>/*: agent-vault 経由の gh が使う hosts.yml（main は home.file が配る）
+      # - ssh/config: ~/.ssh/config（tailnet のホスト名を含む）。home.file だと /nix/store を指して書けなくなるので、
+      #   書ける checkout を直接指す。既存の実ファイルは消さずに config.bak.<日時> へ退避する
+      if [ -f "$DOTFILES_PRIVATE/ssh/config" ]; then
+        mkdir -p "$SSH_DIR"
+        chmod 700 "$SSH_DIR"
+        if [ -e "$SSH_DIR/config" ] && [ ! -L "$SSH_DIR/config" ]; then
+          mv "$SSH_DIR/config" "$SSH_DIR/config.bak.$(date +%Y%m%d%H%M%S)"
+        fi
+        ln -sf "$DOTFILES_PRIVATE/ssh/config" "$SSH_DIR/config"
+      fi
       # - skill-config.json: skill の user 設定（"dev-flow".repos["<owner>/<repo>"] に取引先の repo 名が入る）。
       #   ~/.config/skills/config.json に張る（どの skill も読み、meeting はグローバル設定をここだけから読む）。
       #   手で置いた実ファイルは消さずに警告だけ出す。以前張った ~/.claude/skill-config.json の symlink は外す
