@@ -3,7 +3,7 @@
 # activation.setupClaudeCode の symlink 処理のうち、home-manager/lib/claude-code-symlinks.sh の
 # `# bin-symlink: begin` / `: end` と、home-manager/home/default.nix の
 # `# private-config-symlink: begin` / `: end` で囲まれたブロックを抽出し、~/.claude/bin と、
-# private repo（dotfiles-private）から張る ~/.claude/account-map.json・~/.config/agent-vault-gh/<account>/ の
+# private repo（dotfiles-private）から張る ~/.claude/account-map.json・~/.config/skills/config.json・~/.config/agent-vault-gh/<account>/ の
 # symlink 管理ロジックを単体で検証する。
 #
 # 検証項目:
@@ -16,7 +16,7 @@
 #                                           symlink は削除される
 #   5. keeps_dangling_foreign_symlink     - dotfiles 以外を指す dangling symlink は残る
 #   6. keeps_real_file                    - dotfiles に無い名前の実ファイルは残る
-#   7. links_private_config               - private repo の account-map.json と
+#   7. links_private_config               - private repo の account-map.json・skill-config.json と
 #                                           agent-vault-gh/<account>/hosts.yml が symlink される
 #   7b. links_ssh_config_with_backup      - private repo の ssh/config が ~/.ssh/config に symlink され、
 #                                           既存の実ファイルは config.bak.<日時> に退避される
@@ -83,11 +83,12 @@ run_block() {
   if [ "$#" -ge 3 ]; then
     exclude_env=("CLAUDE_BIN_EXCLUDE=$3")
   fi
-  # shellcheck disable=SC2016 # 意図的: $1 は子の bash -c 側で展開させる
+  # $1 は bash -c の中で展開させる（外側で展開しない）ので single quote のままにする
+  # shellcheck disable=SC2016
   env -u CLAUDE_BIN_EXCLUDE ${exclude_env[@]+"${exclude_env[@]}"} \
     DOTFILES_CLAUDE="$dotfiles_claude" CLAUDE_DIR="$claude_dir" \
     DOTFILES_PRIVATE="$root/dotfiles-private" VAULT_GH_DIR="$root/home/.config/agent-vault-gh" \
-    SSH_DIR="$root/home/.ssh" \
+    SKILLS_CONFIG_DIR="$root/home/.config/skills" SSH_DIR="$root/home/.ssh" \
     bash -c 'set -eu; source "$1"' _ "$TMPROOT/block.sh"
 }
 
@@ -106,6 +107,9 @@ ln -s account-exec "$DOTFILES_CLAUDE/bin/gcloud"
 echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.test.sh"
 echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.bats"
 echo '{"orgs":{}}' >"$DOTFILES_PRIVATE/account-map.json"
+echo '{"dev-flow":{"repos":{}}}' >"$DOTFILES_PRIVATE/skill-config.json"
+# 以前の置き場所（~/.claude/skill-config.json）に張った symlink は外れる
+ln -s "$DOTFILES_PRIVATE/skill-config.json" "$CLAUDE_DIR/skill-config.json"
 echo 'github.com: {}' >"$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml"
 mkdir -p "$DOTFILES_PRIVATE/ssh" "$TMPROOT/s1/home/.ssh"
 echo 'Host private' >"$DOTFILES_PRIVATE/ssh/config"
@@ -129,6 +133,9 @@ else
 fi
 
 if [ -L "$CLAUDE_DIR/account-map.json" ] && [ "$(readlink "$CLAUDE_DIR/account-map.json")" = "$DOTFILES_PRIVATE/account-map.json" ] &&
+  [ -L "$TMPROOT/s1/home/.config/skills/config.json" ] &&
+  [ "$(readlink "$TMPROOT/s1/home/.config/skills/config.json")" = "$DOTFILES_PRIVATE/skill-config.json" ] &&
+  [ ! -e "$CLAUDE_DIR/skill-config.json" ] && [ ! -L "$CLAUDE_DIR/skill-config.json" ] &&
   [ -L "$VAULT_GH_DIR/client/hosts.yml" ] &&
   [ "$(readlink "$VAULT_GH_DIR/client/hosts.yml")" = "$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml" ]; then
   pass "links_private_config"
@@ -197,6 +204,7 @@ else
 fi
 
 if [ "$s4_rc" -eq 0 ] && [ ! -e "$CLAUDE_DIR/account-map.json" ] && [ ! -L "$CLAUDE_DIR/account-map.json" ] &&
+  [ ! -e "$TMPROOT/s4/home/.config/skills" ] &&
   [ ! -e "$TMPROOT/s4/home/.config/agent-vault-gh" ] && [ ! -e "$TMPROOT/s4/home/.ssh" ]; then
   pass "skips_private_config_when_absent"
 else
