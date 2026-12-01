@@ -3,7 +3,7 @@
 # activation.setupClaudeCode の symlink 処理のうち、home-manager/lib/claude-code-symlinks.sh の
 # `# bin-symlink: begin` / `: end` と、home-manager/home/default.nix の
 # `# private-config-symlink: begin` / `: end` で囲まれたブロックを抽出し、~/.claude/bin と、
-# private repo（dotfiles-private）から張る ~/.claude/account-map.json・~/.config/agent-vault-gh/<account>/ の
+# private repo（dotfiles-private）から張る ~/.claude/account-map.json・~/.claude/skill-config.json・~/.config/agent-vault-gh/<account>/ の
 # symlink 管理ロジックを単体で検証する。
 #
 # 検証項目:
@@ -16,7 +16,7 @@
 #                                           symlink は削除される
 #   5. keeps_dangling_foreign_symlink     - dotfiles 以外を指す dangling symlink は残る
 #   6. keeps_real_file                    - dotfiles に無い名前の実ファイルは残る
-#   7. links_private_config               - private repo の account-map.json と
+#   7. links_private_config               - private repo の account-map.json・skill-config.json と
 #                                           agent-vault-gh/<account>/hosts.yml が symlink される
 #   8. skips_private_config_when_absent   - private repo が無ければ何も張らない（エラーなし）
 #   9. box_excludes_bins                  - box 構成（home-manager/grokbot-linux/default.nix）の除外指定では
@@ -81,6 +81,8 @@ run_block() {
   if [ "$#" -ge 3 ]; then
     exclude_env=("CLAUDE_BIN_EXCLUDE=$3")
   fi
+  # $1 は bash -c の中で展開させる（外側で展開しない）ので single quote のままにする
+  # shellcheck disable=SC2016
   env -u CLAUDE_BIN_EXCLUDE ${exclude_env[@]+"${exclude_env[@]}"} \
     DOTFILES_CLAUDE="$dotfiles_claude" CLAUDE_DIR="$claude_dir" \
     DOTFILES_PRIVATE="$root/dotfiles-private" VAULT_GH_DIR="$root/home/.config/agent-vault-gh" \
@@ -102,6 +104,7 @@ ln -s account-exec "$DOTFILES_CLAUDE/bin/gcloud"
 echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.test.sh"
 echo "# test" >"$DOTFILES_CLAUDE/bin/account-exec.bats"
 echo '{"orgs":{}}' >"$DOTFILES_PRIVATE/account-map.json"
+echo '{"dev-flow":{"repos":{}}}' >"$DOTFILES_PRIVATE/skill-config.json"
 echo 'github.com: {}' >"$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml"
 run_block "$DOTFILES_CLAUDE" "$CLAUDE_DIR" >"$TMPROOT/s1.out" 2>&1 || true
 
@@ -122,6 +125,7 @@ else
 fi
 
 if [ -L "$CLAUDE_DIR/account-map.json" ] && [ "$(readlink "$CLAUDE_DIR/account-map.json")" = "$DOTFILES_PRIVATE/account-map.json" ] &&
+  [ -L "$CLAUDE_DIR/skill-config.json" ] && [ "$(readlink "$CLAUDE_DIR/skill-config.json")" = "$DOTFILES_PRIVATE/skill-config.json" ] &&
   [ -L "$VAULT_GH_DIR/client/hosts.yml" ] &&
   [ "$(readlink "$VAULT_GH_DIR/client/hosts.yml")" = "$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml" ]; then
   pass "links_private_config"
@@ -180,6 +184,7 @@ else
 fi
 
 if [ "$s4_rc" -eq 0 ] && [ ! -e "$CLAUDE_DIR/account-map.json" ] && [ ! -L "$CLAUDE_DIR/account-map.json" ] &&
+  [ ! -e "$CLAUDE_DIR/skill-config.json" ] && [ ! -L "$CLAUDE_DIR/skill-config.json" ] &&
   [ ! -e "$TMPROOT/s4/home/.config/agent-vault-gh" ]; then
   pass "skips_private_config_when_absent"
 else
