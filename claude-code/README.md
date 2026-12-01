@@ -43,7 +43,7 @@ hook が強制していることは書かない。強調（IMPORTANT / 絵文字
 6. `bin/*` を `~/.claude/bin/` に symlink（`*.test.sh` は除外。`bin/gh` / `bin/gcloud` / `bin/tofu` は repo 内で
    `account-exec` への symlink なので `~/.claude/bin/gh` → `bin/gh` → `account-exec` の 2 段になる）
 7. private repo（`~/ghq/github.com/it-all-playpark/dotfiles-private`）の `account-map.json` を
-   `~/.claude/account-map.json` に、`skill-config.json` を `~/.claude/skill-config.json` に、
+   `~/.claude/account-map.json` に、`skill-config.json` を `~/.config/skills/config.json` に、
    `agent-vault-gh/<account>/*` を `~/.config/agent-vault-gh/<account>/` に symlink
    （checkout が無ければ警告を出して飛ばす。下記「非公開の設定」）
 
@@ -135,7 +135,7 @@ public 側には汎用名（`acme-corp` / `client-account`）の例だけを置�
 | `agent-vault/services.yaml` | `home-manager/home/file/agent-vault/services.example.yaml` | 手で `agent-vault vault service set -f` に渡す |
 | `agent-vault-gh/<account>/hosts.yml` | `home-manager/home/file/agent-vault-gh.example/` | activation が `~/.config/agent-vault-gh/<account>/` に symlink（`main` はこの repo から home.file で配る） |
 | `agent-vault/sync-gh-accounts` | — | `bin/agent-vault-sync-gh` が main に加えて写すアカウント |
-| `skill-config.json` | — | activation が `~/.claude/skill-config.json` に symlink（dev-flow の repo 別設定 `"dev-flow".repos["<owner>/<repo>"]` 等。そこに実ファイルがあれば警告して張らない） |
+| `skill-config.json` | — | activation が `~/.config/skills/config.json` に symlink（skill の user 設定。dev-flow の repo 別設定 `"dev-flow".repos["<owner>/<repo>"]` 等。そこに実ファイルがあれば警告して張らない） |
 
 新しいマシンでは `ghq get it-all-playpark/dotfiles-private` してから `nix run .#update` する。
 checkout があれば `tests/agent-vault.test.sh` は本物の整合も確かめる。

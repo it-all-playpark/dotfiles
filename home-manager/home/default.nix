@@ -153,6 +153,7 @@ in
       DOTFILES_PRIVATE="${config.home.homeDirectory}/ghq/github.com/it-all-playpark/dotfiles-private"
       CLAUDE_DIR="${config.home.homeDirectory}/.claude"
       VAULT_GH_DIR="${config.home.homeDirectory}/.config/agent-vault-gh"
+      SKILLS_CONFIG_DIR="${config.home.homeDirectory}/.config/skills"
 
       # dotfiles が存在しない場合はスキップ（初回セットアップ時などを考慮）
       if [ ! -d "$DOTFILES_CLAUDE" ]; then
@@ -178,13 +179,19 @@ in
       # account-map を張らず、account-exec は既定のアカウントのまま動く。
       # - account-map.json: gh / gcloud / tofu の cwd 連動アカウント shim (bin/account-exec) が引く org → アカウントマップ
       # - agent-vault-gh/<account>/*: agent-vault 経由の gh が使う hosts.yml（main は home.file が配る）
-      # - skill-config.json: dev-flow 等の skill の user 設定（"dev-flow".repos["<owner>/<repo>"] に取引先の repo 名が入る）。
-      #   手で置いた実ファイルは消さずに警告だけ出す
-      target="$CLAUDE_DIR/skill-config.json"
+      # - skill-config.json: skill の user 設定（"dev-flow".repos["<owner>/<repo>"] に取引先の repo 名が入る）。
+      #   ~/.config/skills/config.json に張る（どの skill も読み、meeting はグローバル設定をここだけから読む）。
+      #   手で置いた実ファイルは消さずに警告だけ出す。以前張った ~/.claude/skill-config.json の symlink は外す
+      legacy="$CLAUDE_DIR/skill-config.json"
+      if [ -L "$legacy" ] && [ "$(readlink "$legacy")" = "$DOTFILES_PRIVATE/skill-config.json" ]; then
+        rm "$legacy"
+      fi
+      target="$SKILLS_CONFIG_DIR/config.json"
       if [ -f "$DOTFILES_PRIVATE/skill-config.json" ]; then
         if [ -f "$target" ] && [ ! -L "$target" ]; then
           echo "Warning: $target is a regular file. Move its settings to $DOTFILES_PRIVATE/skill-config.json and remove it to link."
         else
+          mkdir -p "$SKILLS_CONFIG_DIR"
           ln -sf "$DOTFILES_PRIVATE/skill-config.json" "$target"
         fi
       fi
