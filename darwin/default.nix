@@ -14,6 +14,7 @@ in
     ./agent-vault.nix
     ./claude-host-plugins.nix
     ./homebrew.nix
+    ./login-shell.nix
     ./nix.nix
     ./remote-access.nix
   ];
@@ -79,9 +80,8 @@ in
   programs.fish.enable = true; # デフォルトシェルとしてfishを有効化
   programs.zsh.enable = false; # zshは無効化
 
-  # ログインシェルを fish に変更（$SHELL=fish になる）
+  # ログインシェル（fish）は login-shell.nix で設定する。ここに shell を書いても、knownUsers でないユーザーには効かない
   users.users.${username} = {
-    shell = pkgs.fish;
     home = "/Users/${username}";
   };
 
