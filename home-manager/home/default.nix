@@ -178,6 +178,16 @@ in
       # account-map を張らず、account-exec は既定のアカウントのまま動く。
       # - account-map.json: gh / gcloud / tofu の cwd 連動アカウント shim (bin/account-exec) が引く org → アカウントマップ
       # - agent-vault-gh/<account>/*: agent-vault 経由の gh が使う hosts.yml（main は home.file が配る）
+      # - skill-config.json: dev-flow 等の skill の user 設定（"dev-flow".repos["<owner>/<repo>"] に取引先の repo 名が入る）。
+      #   手で置いた実ファイルは消さずに警告だけ出す
+      target="$CLAUDE_DIR/skill-config.json"
+      if [ -f "$DOTFILES_PRIVATE/skill-config.json" ]; then
+        if [ -f "$target" ] && [ ! -L "$target" ]; then
+          echo "Warning: $target is a regular file. Move its settings to $DOTFILES_PRIVATE/skill-config.json and remove it to link."
+        else
+          ln -sf "$DOTFILES_PRIVATE/skill-config.json" "$target"
+        fi
+      fi
       target="$CLAUDE_DIR/account-map.json"
       if [ -f "$target" ] && [ ! -L "$target" ]; then
         rm "$target"
