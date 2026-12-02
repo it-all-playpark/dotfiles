@@ -149,7 +149,6 @@ missing=()
 for f in \
   allow-feature-push.sh \
   allow-pr-merge.sh \
-  generate-worktreeinclude.sh \
   memory-monitor.py \
   permission-journal.sh \
   pre-compact-dump.sh \
