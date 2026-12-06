@@ -200,6 +200,10 @@ in
 {
   # Tailscale VPN（CLIのみ、インターネット越しSSH用）
   services.tailscale.enable = true;
+  # nix-darwin の tailscale モジュールは /etc/resolver/ts.net を /etc/static への symlink で置くが、
+  # tailscaled も同じファイルを書こうとして「openat ts.net: path escapes from parent」で DNS 設定に失敗する
+  # （Health check に出続ける）。MagicDNS の resolver は tailscaled が書くので、nix-darwin 側は置かない。
+  environment.etc."resolver/ts.net".enable = false;
   services.openssh.enable = true;
 
   # Mac Studio の Remote Login が外部/Tailscale 側だけ沈黙した時に自動復旧する。
