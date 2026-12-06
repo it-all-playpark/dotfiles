@@ -128,9 +128,11 @@ let
           return 0
         fi
 
-        /usr/sbin/systemsetup -setremotelogin off >/dev/null 2>&1 || true
+        # -f が無いと off は確認プロンプトで止まり、watchdog が二度と回らなくなる
+        # （launchd は実行中のジョブを次の StartInterval で起動しない）。書式は man systemsetup の通り。
+        /usr/sbin/systemsetup -setremotelogin -f off </dev/null >/dev/null 2>&1 || true
         sleep 2
-        /usr/sbin/systemsetup -setremotelogin on >/dev/null 2>&1 || true
+        /usr/sbin/systemsetup -setremotelogin on </dev/null >/dev/null 2>&1 || true
         sleep 10
         /bin/launchctl enable system/com.openssh.sshd >/dev/null 2>&1 || true
         /bin/launchctl bootstrap system "$ssh_plist" >/dev/null 2>&1 || true
