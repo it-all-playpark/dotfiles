@@ -115,6 +115,26 @@ else
   fail "install_keychain_adds_only_missing_from_op" "calls were: $log"
 fi
 
+echo "- prepare_etc_moves_only_plain_files"
+mkdir -p "$TMPROOT/etc"
+echo installer >"$TMPROOT/etc/bashrc"
+ln -s /dev/null "$TMPROOT/etc/linked"
+echo installer >"$TMPROOT/etc/done"
+echo old >"$TMPROOT/etc/done.before-nix-darwin"
+cat >"$TMPROOT/bin/sudo" <<'EOF'
+#!/usr/bin/env bash
+"$@"
+EOF
+chmod +x "$TMPROOT/bin/sudo"
+prepare_etc "$TMPROOT/etc/bashrc" "$TMPROOT/etc/linked" "$TMPROOT/etc/done" "$TMPROOT/etc/absent"
+if [ ! -e "$TMPROOT/etc/bashrc" ] && [ "$(cat "$TMPROOT/etc/bashrc.before-nix-darwin")" = installer ] &&
+  [ -L "$TMPROOT/etc/linked" ] && [ ! -e "$TMPROOT/etc/linked.before-nix-darwin" ] &&
+  [ "$(cat "$TMPROOT/etc/done.before-nix-darwin")" = old ] && [ -e "$TMPROOT/etc/done" ]; then
+  pass "prepare_etc_moves_only_plain_files"
+else
+  fail "prepare_etc_moves_only_plain_files" "$(ls -la "$TMPROOT/etc")"
+fi
+
 echo ""
 echo "Results: ${PASS} passed, ${FAIL} failed"
 if [ "${FAIL}" -gt 0 ]; then

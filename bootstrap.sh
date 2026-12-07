@@ -108,6 +108,17 @@ install_keychain() {
   done <"$1"
 }
 
+# prepare_etc <file>...: nix-darwin は自分が置いていない /etc のファイルがあると初回 switch を止めるので、
+# 実ファイルのものを <file>.before-nix-darwin に退避する（nix-darwin のリンク・退避済みのものは触らない）
+prepare_etc() {
+  local f
+  for f in "$@"; do
+    if [ -e "$f" ] && [ ! -L "$f" ] && [ ! -e "$f.before-nix-darwin" ]; then
+      sudo mv "$f" "$f.before-nix-darwin" || warn "$f を退避できなかった"
+    fi
+  done
+}
+
 install_clt() {
   [ -x /Library/Developer/CommandLineTools/usr/bin/git ] && return 0
   log "Xcode Command Line Tools"
@@ -227,6 +238,8 @@ main() {
   restore_files "$PRIVATE/bootstrap/home" "$HOME"
 
   check_username
+  # Nix のインストーラが書く /etc/bashrc と /etc/nix/nix.conf（/etc/zshrc は nix-darwin が扱わないので残す）
+  prepare_etc /etc/bashrc /etc/nix/nix.conf
   log "setup.sh $USER（sudo は Touch ID / パスワード）"
   (cd "$DOTFILES" && ./setup.sh "$USER") || warn "setup.sh が失敗した（流し直せば続きから進む）"
 
