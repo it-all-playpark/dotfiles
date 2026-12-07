@@ -95,12 +95,14 @@ fi
 echo "- install_keychain_adds_only_missing_from_op"
 printf '%s\n' '# service	account	ref' \
   "svc-a	present	op://v/a/f" \
-  "svc-b	absent	op://v/b/f" >"$TMPROOT/keychain.tsv"
+  "svc-b	absent	op://v/b/f" \
+  "svc-c	noref	" >"$TMPROOT/keychain.tsv"
 : >"$STUB_LOG"
-install_keychain "$TMPROOT/keychain.tsv"
+install_keychain "$TMPROOT/keychain.tsv" >/dev/null 2>&1
 log="$(cat "$STUB_LOG")"
 if grep -qxF 'security [add-generic-password] [-s] [svc-b] [-a] [absent] [-w] [secret-of-op://v/b/f]' <<<"$log" &&
-  ! grep -q 'op \[read\] \[op://v/a/f\]' <<<"$log" && [ "$(grep -c 'add-generic-password' <<<"$log")" = 1 ]; then
+  ! grep -q 'op \[read\] \[op://v/a/f\]' <<<"$log" && ! grep -q 'add-generic-password\] \[-s\] \[svc-a\]' <<<"$log" &&
+  [ "$(grep -c '^op' <<<"$log")" = 1 ]; then
   pass "install_keychain_adds_only_missing_from_op"
 else
   fail "install_keychain_adds_only_missing_from_op" "calls were: $log"

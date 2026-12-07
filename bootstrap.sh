@@ -12,7 +12,7 @@
 # 固有の値（アカウント・1Password の参照）は dotfiles-private の bootstrap/ と account-map.json にだけ置く:
 #   bootstrap/home-<user>/  そのユーザー（Mac）だけのファイル。bootstrap/home/ の同じパスより優先する
 #   bootstrap/home/         $HOME からの相対パスで置いたファイル。無いものだけ $HOME に複製する
-#   bootstrap/keychain.tsv  <service>\t<account>\t<op:// 参照>。無い項目を op read で入れる（読めなければ入力を求める）
+#   bootstrap/keychain.tsv  <service>\t<account>\t<op:// 参照>。無い項目を op read で入れる（参照が空・読めなければ入力を求める）
 set -uo pipefail
 
 GHQ_ROOT="${GHQ_ROOT:-$HOME/ghq/github.com}"
@@ -82,7 +82,8 @@ for_each_dir() {
   done <<<"$dirs"
 }
 
-# install_keychain <keychain.tsv>: Keychain に無い項目を 1Password から入れる。op で読めなければ対話で入力させる
+# install_keychain <keychain.tsv>: Keychain に無い項目を 1Password から入れる。
+# 参照が空の項目（Mac ごとに値を決めるもの・1Password に無いもの）と op で読めない項目は対話で入力させる
 install_keychain() {
   local service account ref value
   while IFS=$'\t' read -r service account ref; do
@@ -90,10 +91,11 @@ install_keychain() {
     if security find-generic-password -s "$service" -a "$account" >/dev/null 2>&1; then
       continue
     fi
-    if value="$(op read "$ref" 2>/dev/null)" && [ -n "$value" ]; then
+    if [ -n "$ref" ] && value="$(op read "$ref" 2>/dev/null)" && [ -n "$value" ]; then
       security add-generic-password -s "$service" -a "$account" -w "$value" || warn "Keychain $service/$account を入れられなかった"
     else
-      echo "1Password の $ref を読めない。Keychain $service/$account の値を入力する:"
+      [ -n "$ref" ] && echo "1Password の $ref を読めない。"
+      echo "Keychain $service/$account の値を入力する:"
       security add-generic-password -s "$service" -a "$account" -w </dev/tty || warn "Keychain $service/$account を入れられなかった"
     fi
   done <"$1"
