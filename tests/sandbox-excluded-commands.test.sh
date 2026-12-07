@@ -117,6 +117,7 @@ UNREGISTERED_BINS=(
   "pre-push-hook|repo の pre-push hook（repo の任意コード）を git hook run で実行する。sandbox 外に出すと脱出口になる（claude-plugins #1435）"
   "local-verify|repo が宣言した検証コマンドを worktree で bash -c 実行する。sandbox 外に出すと脱出口になる（skills #863）"
   "verify-snapshot|clone に detect-and-install（postinstall は repo の任意コード）を走らせる。sandbox 外に出すと脱出口になる（claude-plugins #1457）"
+  "devflow-stage|worktree で git add -A と reset を行い index だけを書く。gh も .git/config の書き込みも無い（claude-plugins #1459）"
   "ci-wait|gh も git 書き込みも呼ばない"
   "ac-lint|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
   "analyze-issue|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
