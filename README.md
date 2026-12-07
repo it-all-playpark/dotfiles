@@ -85,34 +85,35 @@ marker のチェックは `nix run .#update` の activation 実行時のみで�
 
 ## セットアップ手順
 
-1. **ローカル設定ファイルの準備**
+1. **新しい Mac の初回セットアップ（bootstrap）**
 
-   環境依存の設定は、テンプレートファイルをコピーして編集してください。  
-   例：Gitのローカル設定
-
-  ```bash
-  cp home-manager/home/file/git/config.local.template home-manager/home/file/git/config.local
-  ```
-
-  同様に、Fish用の設定もコピーします。
+  macOS のユーザー名は `flake.nix` の `usernames` のどれかにしておく（無い名前だと bootstrap が止まる）。
+  初期状態の Mac のターミナル（zsh）で次を実行する。
 
   ```bash
-  cp home-manager/home/file/fish/config.fish.local.template home-manager/home/file/fish/config.fish.local
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/it-all-playpark/dotfiles/main/bootstrap.sh)"
   ```
 
-2. **初回セットアップ**
+  `bootstrap.sh` は次を順に行う。途中で止まっても、直して流し直せば済んだ手順を飛ばして続きから進む。
 
-  リポジトリのルートディレクトリに移動し、以下のコマンドを実行してください。
+  - Xcode Command Line Tools・Homebrew 本体・Nix を入れる
+  - gh でログインし、dotfiles / dotfiles-private を `~/ghq/github.com/` に clone する
+  - dotfiles-private の `account-map.json` にある gh アカウントにもログインする
+  - dotfiles-private の `bootstrap/home-<ユーザー名>/` と `bootstrap/home/` のファイル（`~/.config/git/config.local` など）を、無いものだけ `$HOME` に置く（同じパスはユーザー別のものを使う）
+  - `./setup.sh <ログイン中のユーザー>`（nix-darwin・home-manager の適用）と `mise install`
+  - `bootstrap/keychain.tsv` の Keychain 項目を 1Password（`op read`）から入れる。読めない項目は入力を求める
+  - gcloud のアカウント別ログイン、agent-vault の初回セットアップ、Claude Code plugin の install（`scripts/install-claude-plugins.sh`）
+
+  最後に残りの手作業（アプリのログイン・プライバシー設定の許可など）を表示する。
+
+2. **既存の Mac で設定を当て直す**
 
   ```bash
-  ./setup.sh <username>   # 例: ./setup.sh naramotoyuuji
+  ./setup.sh <username>
   ```
 
-  このスクリプトは以下を実施します：
-
-- Nixが未インストールの場合、自動でインストール
-- `nix run .#update` コマンドでFlake定義に基づく最新の環境（nix-darwinおよびhome-manager）の適用
-- Agent Skills（AIエージェントツール用スキル）のセットアップ
+  ローカル設定は `~/.config/git/config.local` と `~/.config/fish/config.fish.local` に置く
+  （同じ場所に配られる `*.template` が雛形）。
 
 3. **環境の更新**
 

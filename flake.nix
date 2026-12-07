@@ -132,10 +132,10 @@
               set -e
               # commit / push 前の検査（.githooks）を有効にする
               bash scripts/install-git-hooks.sh || echo "WARNING: git hooks を設置できなかった"
-              # 引数: [username] [--full]
+              # 引数: [username] [--full]（username の既定はログイン中のユーザー）
               # --full を付けたときだけ switch 後に Homebrew のパッケージも更新する
               FULL=0
-              USERNAME=naramotoyuuji
+              USERNAME="$(whoami)"
               for arg in "$@"; do
                 case "$arg" in
                   --full) FULL=1 ;;
