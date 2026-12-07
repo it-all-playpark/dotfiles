@@ -74,31 +74,22 @@ else
   fail "config_dirs_unique_and_expanded" "got: $actual"
 fi
 
-echo "- clone_listed_uses_owner_account"
-printf '%s\n' '# comment' 'acme-corp/app' '' 'unknown/tool  # trailing' >"$TMPROOT/repos.txt"
-mkdir -p "$GHQ_ROOT/mine/already/.git"
-echo 'mine/already' >>"$TMPROOT/repos.txt"
-: >"$STUB_LOG"
-GH=ghbin clone_listed "$TMPROOT/repos.txt" "$TMPROOT/account-map.json"
-log="$(cat "$STUB_LOG")"
-if grep -qF "GH_CONFIG_DIR='$HOME/.config/gh-client' 'ghbin' auth git-credential] [clone] [https://github.com/acme-corp/app.git] [$GHQ_ROOT/acme-corp/app]" <<<"$log" &&
-  grep -qF "GH_CONFIG_DIR='$HOME/.config/gh' 'ghbin' auth git-credential] [clone] [https://github.com/unknown/tool.git]" <<<"$log" &&
-  ! grep -q 'mine/already' <<<"$log" && [ "$(grep -c '^git' <<<"$log")" = 2 ]; then
-  pass "clone_listed_uses_owner_account"
-else
-  fail "clone_listed_uses_owner_account" "git calls were: $log"
-fi
-
-echo "- restore_files_keeps_existing"
-mkdir -p "$TMPROOT/src/.config/git" "$TMPROOT/src/.config/fish" "$HOME/.config/fish"
-echo new >"$TMPROOT/src/.config/git/config.local"
-echo new >"$TMPROOT/src/.config/fish/config.fish.local"
+echo "- restore_home_user_first_keeps_existing"
+src="$TMPROOT/src"
+mkdir -p "$src/home/.config/git" "$src/home/.config/fish" "$src/home/.config/misc" \
+  "$src/home-alice/.config/git" "$src/home-bob/.config/misc" "$HOME/.config/fish"
+echo common >"$src/home/.config/git/config.local"
+echo common >"$src/home/.config/fish/config.fish.local"
+echo common >"$src/home/.config/misc/file"
+echo alice >"$src/home-alice/.config/git/config.local"
+echo bob >"$src/home-bob/.config/misc/file"
 echo old >"$HOME/.config/fish/config.fish.local"
-restore_files "$TMPROOT/src" "$HOME" >/dev/null
-if [ "$(cat "$HOME/.config/git/config.local")" = new ] && [ "$(cat "$HOME/.config/fish/config.fish.local")" = old ]; then
-  pass "restore_files_keeps_existing"
+restore_home "$src" alice "$HOME" >/dev/null
+if [ "$(cat "$HOME/.config/git/config.local")" = alice ] && [ "$(cat "$HOME/.config/misc/file")" = common ] &&
+  [ "$(cat "$HOME/.config/fish/config.fish.local")" = old ]; then
+  pass "restore_home_user_first_keeps_existing"
 else
-  fail "restore_files_keeps_existing" "git=$(cat "$HOME/.config/git/config.local" 2>/dev/null) fish=$(cat "$HOME/.config/fish/config.fish.local")"
+  fail "restore_home_user_first_keeps_existing" "git=$(cat "$HOME/.config/git/config.local" 2>/dev/null) misc=$(cat "$HOME/.config/misc/file" 2>/dev/null) fish=$(cat "$HOME/.config/fish/config.fish.local")"
 fi
 
 echo "- install_keychain_adds_only_missing_from_op"

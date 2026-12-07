@@ -5,12 +5,12 @@
 #
 # （curl | bash だと stdin がパイプになり、gh auth login などの対話が動かないので bash -c で渡す）
 #
-# 順序: Xcode CLT → Homebrew → Nix → gh ログイン → dotfiles / dotfiles-private / claude-plugins の clone
-#   → 非公開の repo 一覧の clone → 非公開のファイルの復元 → ./setup.sh <user> → mise install
+# 順序: Xcode CLT → Homebrew → Nix → gh ログイン → dotfiles / dotfiles-private の clone
+#   → 非公開のファイルの復元 → ./setup.sh <user> → mise install
 #   → Keychain（1Password から）→ gh / gcloud の追加アカウントのログイン → agent-vault → Claude Code plugin
 #
-# 固有の値（org・repo・アカウント・1Password の参照）は dotfiles-private の bootstrap/ と account-map.json にだけ置く:
-#   bootstrap/repos.txt     1 行 1 つ owner/repo。~/ghq/github.com/<owner>/<repo> に clone する
+# 固有の値（アカウント・1Password の参照）は dotfiles-private の bootstrap/ と account-map.json にだけ置く:
+#   bootstrap/home-<user>/  そのユーザー（Mac）だけのファイル。bootstrap/home/ の同じパスより優先する
 #   bootstrap/home/         $HOME からの相対パスで置いたファイル。無いものだけ $HOME に複製する
 #   bootstrap/keychain.tsv  <service>\t<account>\t<op:// 参照>。無い項目を op read で入れる（読めなければ入力を求める）
 set -uo pipefail
@@ -42,11 +42,6 @@ config_dirs() {
     while IFS= read -r d; do expand_home "$d"; done
 }
 
-# gh_dir_for_owner <account-map.json> <owner>: owner の repo に使う gh の config dir（無ければ ~/.config/gh）
-gh_dir_for_owner() {
-  expand_home "$(jq -r --arg o "$2" '.orgs[$o].gh_config_dir // "~/.config/gh"' "$1")"
-}
-
 # clone_repo <owner/repo> <gh config dir>: その gh のアカウントで https clone する（既にあれば飛ばす）
 clone_repo() {
   local dest="$GHQ_ROOT/$1"
@@ -54,17 +49,6 @@ clone_repo() {
   mkdir -p "$(dirname "$dest")"
   git -c credential.helper= -c "credential.helper=!GH_CONFIG_DIR='$2' '$GH' auth git-credential" \
     clone "https://github.com/$1.git" "$dest"
-}
-
-# clone_listed <repos.txt> <account-map.json>: 一覧の repo を owner ごとのアカウントで clone する
-clone_listed() {
-  local repo
-  while IFS= read -r repo; do
-    repo="${repo%%#*}"
-    repo="${repo//[[:space:]]/}"
-    [ -n "$repo" ] || continue
-    clone_repo "$repo" "$(gh_dir_for_owner "$2" "${repo%%/*}")" || warn "$repo を clone できなかった"
-  done <"$1"
 }
 
 # restore_files <src dir> <dest dir>: src のファイルを dest の同じ相対パスへ複製する。既にあるものは触らない
@@ -80,6 +64,13 @@ restore_files() {
     cp -p "$f" "$dest/$rel"
     echo "restored: $dest/$rel"
   done <<<"$files"
+}
+
+# restore_home <bootstrap dir> <user> <dest dir>: home-<user>/ を先に置き、残りを home/ から置く
+# （どちらも既にあるファイルは触らないので、同じパスはユーザー別のものが勝つ）
+restore_home() {
+  restore_files "$1/home-$2" "$3"
+  restore_files "$1/home" "$3"
 }
 
 # for_each_dir <account-map.json> <field> <command>: config_dirs の各 dir で <command> <dir> を実行する
@@ -228,14 +219,12 @@ main() {
   log "clone"
   clone_repo it-all-playpark/dotfiles "$HOME/.config/gh" || die "dotfiles を clone できなかった"
   clone_repo it-all-playpark/dotfiles-private "$HOME/.config/gh" || die "dotfiles-private を clone できなかった"
-  clone_repo it-all-playpark/claude-plugins "$HOME/.config/gh" || warn "claude-plugins を clone できなかった"
 
   local map="$PRIVATE/account-map.json"
   for_each_dir "$map" gh_config_dir gh_login
-  [ -f "$PRIVATE/bootstrap/repos.txt" ] && clone_listed "$PRIVATE/bootstrap/repos.txt" "$map"
 
   log "非公開のファイルを復元"
-  restore_files "$PRIVATE/bootstrap/home" "$HOME"
+  restore_home "$PRIVATE/bootstrap" "$USER" "$HOME"
 
   check_username
   # Nix のインストーラが書く /etc/bashrc と /etc/nix/nix.conf（/etc/zshrc は nix-darwin が扱わないので残す）

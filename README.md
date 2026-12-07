@@ -97,9 +97,9 @@ marker のチェックは `nix run .#update` の activation 実行時のみで�
   `bootstrap.sh` は次を順に行う。途中で止まっても、直して流し直せば済んだ手順を飛ばして続きから進む。
 
   - Xcode Command Line Tools・Homebrew 本体・Nix を入れる
-  - gh でログインし、dotfiles / dotfiles-private / claude-plugins を `~/ghq/github.com/` に clone する
-  - dotfiles-private の `account-map.json` にある gh アカウントにもログインし、`bootstrap/repos.txt` の repo を owner のアカウントで clone する
-  - dotfiles-private の `bootstrap/home/` のファイル（`~/.config/git/config.local` など）を、無いものだけ `$HOME` に置く
+  - gh でログインし、dotfiles / dotfiles-private を `~/ghq/github.com/` に clone する
+  - dotfiles-private の `account-map.json` にある gh アカウントにもログインする
+  - dotfiles-private の `bootstrap/home-<ユーザー名>/` と `bootstrap/home/` のファイル（`~/.config/git/config.local` など）を、無いものだけ `$HOME` に置く（同じパスはユーザー別のものを使う）
   - `./setup.sh <ログイン中のユーザー>`（nix-darwin・home-manager の適用）と `mise install`
   - `bootstrap/keychain.tsv` の Keychain 項目を 1Password（`op read`）から入れる。読めない項目は入力を求める
   - gcloud のアカウント別ログイン、agent-vault の初回セットアップ、Claude Code plugin の install（`scripts/install-claude-plugins.sh`）
