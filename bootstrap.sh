@@ -12,6 +12,7 @@
 # 固有の値（アカウント・1Password の参照）は dotfiles-private の bootstrap/ と account-map.json にだけ置く:
 #   bootstrap/home-<user>/  そのユーザー（Mac）だけのファイル。bootstrap/home/ の同じパスより優先する
 #   bootstrap/home/         $HOME からの相対パスで置いたファイル。無いものだけ $HOME に複製する
+#   bootstrap/keychain-<user>.tsv  そのユーザー（Mac）だけの Keychain 項目。keychain.tsv より先に入れる（同じ項目はこちらが優先）
 #   bootstrap/keychain.tsv  <service>\t<account>\t<op:// 参照>。無い項目を op read で入れる（参照が空・読めなければ入力を求める）
 set -uo pipefail
 
@@ -99,6 +100,14 @@ install_keychain() {
       security add-generic-password -s "$service" -a "$account" -w </dev/tty || warn "Keychain $service/$account を入れられなかった"
     fi
   done <"$1"
+}
+
+# install_keychain_for <bootstrap dir> <user>: keychain-<user>.tsv（その Mac だけの項目）を先に、keychain.tsv を後に入れる。
+# 先に入った項目は Keychain にあるので、keychain.tsv の同じ項目（参照が空の受け皿）は飛ばされる
+install_keychain_for() {
+  [ -f "$1/keychain-$2.tsv" ] && install_keychain "$1/keychain-$2.tsv"
+  [ -f "$1/keychain.tsv" ] && install_keychain "$1/keychain.tsv"
+  return 0
 }
 
 # prepare_etc <file>...: nix-darwin は自分が置いていない /etc のファイルがあると初回 switch を止めるので、
@@ -240,12 +249,12 @@ main() {
     (cd "$HOME" && mise install) || warn "mise install に失敗"
   fi
 
-  if [ -f "$PRIVATE/bootstrap/keychain.tsv" ]; then
+  if [ -f "$PRIVATE/bootstrap/keychain.tsv" ] || [ -f "$PRIVATE/bootstrap/keychain-$USER.tsv" ]; then
     log "Keychain（1Password から）"
     if command -v op >/dev/null 2>&1 && ! op whoami >/dev/null 2>&1; then
       pause "1Password アプリにサインインし、設定 > 開発者 > 「1Password CLI と連携」を有効にする"
     fi
-    install_keychain "$PRIVATE/bootstrap/keychain.tsv"
+    install_keychain_for "$PRIVATE/bootstrap" "$USER"
     launchctl kickstart -k "gui/$(id -u)/com.playpark.jev-broker" 2>/dev/null || true
   fi
 

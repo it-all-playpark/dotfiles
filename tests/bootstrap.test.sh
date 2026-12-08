@@ -38,7 +38,8 @@ printf '%s' "$name" >>"$STUB_LOG"
 printf ' [%s]' "$@" >>"$STUB_LOG"
 echo >>"$STUB_LOG"
 case "$name $1" in
-  "security find-generic-password") [ "$5" = present ] ;;
+  "security find-generic-password") [ "$5" = present ] || grep -qxF "$3/$5" "$STUB_LOG.added" 2>/dev/null ;;
+  "security add-generic-password") echo "$3/$5" >>"$STUB_LOG.added" ;;
   "op read") [ "$2" = "op://v/missing/f" ] && exit 1; echo "secret-of-$2" ;;
   "git -c") exit 0 ;;
 esac
@@ -106,6 +107,25 @@ if grep -qxF 'security [add-generic-password] [-s] [svc-b] [-a] [absent] [-w] [s
   pass "install_keychain_adds_only_missing_from_op"
 else
   fail "install_keychain_adds_only_missing_from_op" "calls were: $log"
+fi
+
+echo "- install_keychain_for_user_file_first"
+kc="$TMPROOT/kc"
+mkdir -p "$kc"
+printf '%s\n' "svc-x	acct	" "svc-z	acct	op://v/z/f" >"$kc/keychain.tsv"
+printf '%s\n' "svc-x	acct	op://v/x/f" >"$kc/keychain-alice.tsv"
+printf '%s\n' "svc-w	acct	op://v/w/f" >"$kc/keychain-bob.tsv"
+: >"$STUB_LOG"
+rm -f "$STUB_LOG.added"
+install_keychain_for "$kc" alice >/dev/null 2>&1
+log="$(cat "$STUB_LOG")"
+if grep -qxF 'security [add-generic-password] [-s] [svc-x] [-a] [acct] [-w] [secret-of-op://v/x/f]' <<<"$log" &&
+  [ "$(grep -c 'add-generic-password\] \[-s\] \[svc-x\]' <<<"$log")" = 1 ] &&
+  grep -qxF 'security [add-generic-password] [-s] [svc-z] [-a] [acct] [-w] [secret-of-op://v/z/f]' <<<"$log" &&
+  ! grep -q 'svc-w' <<<"$log"; then
+  pass "install_keychain_for_user_file_first"
+else
+  fail "install_keychain_for_user_file_first" "calls were: $log"
 fi
 
 echo "- prepare_etc_moves_only_plain_files"
