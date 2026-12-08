@@ -135,68 +135,6 @@ nix run .#update -- --full
 普段の更新は launchd agent `com.playpark.brew-upgrade` が毎日 04:00 に行います（ログ: `~/Library/Logs/brew-upgrade.log`）。
 sudo が必要な `.pkg` 系 cask は無人では更新せずログに `SKIPPED (.pkg, ...)` と残すので、`--full` で拾ってください。
 
-## Grok Bot の box（Linux）
-
-Grok Bot の box（使い捨ての隔離 Linux コンテナ。x86_64、ユーザー `box`、home `/home/box`、作業領域 `/workspace`）には、
-フル構成ではなく最小構成 `grokbot-linux`（`home-manager/grokbot-linux/`）を流します。switch 1 回で、`claude-code/` の
-指示書（`CLAUDE.md`・`RULES.md`・`README.md`）・`hooks/`・`bin/` の symlink、Linux 版の Claude Code settings
-（`claude-code/settings.json` から `home-manager/grokbot-linux/settings.jq` で生成）、パッケージ
-（`socat`・`tmux`・`postgresql_17`・`gh`）が揃います。Claude Code 本体はこの構成では入れません。
-
-1. **nix を入れる**（box には入っていないので、最初に 1 回。flakes を有効にする）
-
-   ```bash
-   sh <(curl -L https://nixos.org/nix/install) --no-daemon
-   . ~/.nix-profile/etc/profile.d/nix.sh
-   mkdir -p ~/.config/nix
-   echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
-   ```
-
-2. **dotfiles を checkout する**（既定の場所は `/workspace/dotfiles`）
-
-   ```bash
-   git clone https://github.com/it-all-playpark/dotfiles.git /workspace/dotfiles
-   cd /workspace/dotfiles
-   ```
-
-3. **switch する**
-
-   ```bash
-   nix run home-manager -- switch --flake github:it-all-playpark/dotfiles#grokbot-linux
-   ```
-
-   2 回目以降は `home-manager switch --flake github:it-all-playpark/dotfiles#grokbot-linux` で流せます（この構成が `home-manager` コマンドを入れます）。
-   `--flake` には checkout の `.` ではなく GitHub の main の flake ref を渡します。checkout は sandbox から書けるので、
-   checkout の `.` から switch すると、sandbox 内から書き換えた nix（settings の生成・activation）が sandbox の外で
-   実行されてしまいます。GitHub の main から流せば、merge 済みの内容だけが switch に入ります。
-   Linux 版 settings と box 用モジュールは flake 自身のソースだけを入力にして build し、checkout のパスは
-   activation が張る symlink の元としてだけ使います。
-   `claude-code/` の指示書・hooks・bin は checkout への symlink なので、checkout を更新すればそのまま反映されます。
-   `claude-code/settings.json` を変えたときは、main に merge したあと、Linux 版を作り直すためにもう一度 switch します
-   （flake ref が古い内容を使うときは `--refresh` を付けます）。
-
-   checkout を `/workspace/dotfiles` 以外に置くときは、そのパスを環境変数 `GROKBOT_DOTFILES_CHECKOUT` で渡し、
-   `--impure` を付けて switch します（symlink 元と、settings の `sandbox.filesystem.denyWrite` がそのパスになります）。
-
-   ```bash
-   GROKBOT_DOTFILES_CHECKOUT=/workspace/other/dotfiles home-manager switch --flake github:it-all-playpark/dotfiles#grokbot-linux --impure
-   ```
-
-4. **認証情報は repo に置かない**
-
-   この repo は public です。`CLAUDE_CODE_OAUTH_TOKEN` と GitHub の token（`GH_TOKEN`）は repo にも生成物にも入れず、
-   box 側の環境変数（コンテナ起動時に渡す）か、box 上のファイル（repo の外。例: `~/.config/gh/hosts.yml`）で渡します。
-
-   - **環境変数で渡した token は、sandbox 内の Bash から読めます。** sandbox は環境変数を隠さないので、agent が実行する
-     コマンドは `GH_TOKEN` 等をそのまま参照できます。token は読まれてよい権限に絞って渡します。
-   - **GitHub の token は、bot が作業する repo だけに絞った fine-grained token にします。** dotfiles（この repo）には
-     権限を与えません（push も merge もできない状態にします）。classic token や、組織・アカウント全体に効く token は使いません。
-   - **ファイルで渡すときの置き場所は、`sandbox.filesystem.denyRead` に入っている場所にします**（`~/.config/gh` 等。
-     一覧は `claude-code/settings.json`）。そこに置いたファイルは sandbox 内の Bash から読めません。
-   - **`CLAUDE_CODE_OAUTH_TOKEN` は repo にも flake にも書かず、box 側の環境で渡します。**
-
-戻すときは box を作り直します（既存ファイルの退避はしません。`~/.claude/` の同名の通常ファイルは置き換えます）。
-
 ## Agent Skills
 
 本リポジトリは [Agent Skills](https://agentskills.io) をサポートしており、複数のAIエージェントツール間でスキルを共有できます。

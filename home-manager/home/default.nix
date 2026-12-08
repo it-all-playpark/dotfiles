@@ -225,8 +225,7 @@ in
       done
       # private-config-symlink: end
 
-      # 指示書（CLAUDE.md 等）・hooks/・bin/ の symlink。box 用の構成（home-manager/grokbot-linux）と
-      # 同じ処理を使う。bin の除外（CLAUDE_BIN_EXCLUDE）はこの構成では指定しない
+      # 指示書（CLAUDE.md 等）・hooks/・bin/ の symlink
       . ${../lib/claude-code-symlinks.sh}
       )
     '';
