@@ -2,6 +2,11 @@
 let
   tailscaleLifeboatPort = 2222;
 
+  lidSleepAc = pkgs.writeShellApplication {
+    name = "lid-sleep-ac";
+    text = builtins.readFile ./lid-sleep-ac.sh;
+  };
+
   tailscaleLifeboatSshd = pkgs.writeShellApplication {
     name = "tailscale-lifeboat-sshd";
     runtimeInputs = with pkgs; [
@@ -233,6 +238,20 @@ in
       ThrottleInterval = 30;
       StandardOutPath = "/var/log/tailscale-lifeboat-sshd.log";
       StandardErrorPath = "/var/log/tailscale-lifeboat-sshd.log";
+    };
+  };
+
+  # 電源 (AC) に繋いでいる MacBook は、蓋を閉じてもスリープしない。
+  # disablesleep は電源ごとに分けられないので、電源の状態が変わるたびに切り替える（darwin/lid-sleep-ac.sh）。
+  launchd.daemons.lid-sleep-ac = {
+    command = "${lidSleepAc}/bin/lid-sleep-ac";
+    serviceConfig = {
+      Label = "com.playpark.lid-sleep-ac";
+      RunAtLoad = true;
+      KeepAlive = true;
+      ThrottleInterval = 30;
+      StandardOutPath = "/var/log/lid-sleep-ac.log";
+      StandardErrorPath = "/var/log/lid-sleep-ac.log";
     };
   };
 
