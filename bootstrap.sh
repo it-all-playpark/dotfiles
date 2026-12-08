@@ -15,6 +15,10 @@
 #   bootstrap/keychain.tsv  <service>\t<account>\t<op:// 参照>。無い項目を op read で入れる（参照が空・読めなければ入力を求める）
 set -uo pipefail
 
+# ターミナルの起動の仕方によっては USER が無い（set -u で最初の参照が落ちる）ので、ログイン名から補う
+USER="${USER:-$(id -un)}"
+export USER
+
 GHQ_ROOT="${GHQ_ROOT:-$HOME/ghq/github.com}"
 DOTFILES="$GHQ_ROOT/it-all-playpark/dotfiles"
 PRIVATE="$GHQ_ROOT/it-all-playpark/dotfiles-private"

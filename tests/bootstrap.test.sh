@@ -128,6 +128,15 @@ else
   fail "prepare_etc_moves_only_plain_files" "$(ls -la "$TMPROOT/etc")"
 fi
 
+echo "- user_defaults_to_login_name_when_unset"
+# shellcheck disable=SC2016 # $1 / $USER は子の bash で展開させる
+actual="$(env -u USER BOOTSTRAP_LIB=1 bash -u -c 'source "$1" && printf %s "$USER"' _ "$REPO_ROOT/bootstrap.sh" 2>&1 || true)"
+if [ "$actual" = "$(id -un)" ]; then
+  pass "user_defaults_to_login_name_when_unset"
+else
+  fail "user_defaults_to_login_name_when_unset" "got: $actual"
+fi
+
 echo ""
 echo "Results: ${PASS} passed, ${FAIL} failed"
 if [ "${FAIL}" -gt 0 ]; then
