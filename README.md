@@ -101,7 +101,7 @@ marker のチェックは `nix run .#update` の activation 実行時のみで�
   - dotfiles-private の `account-map.json` にある gh アカウントにもログインする
   - dotfiles-private の `bootstrap/home-<ユーザー名>/` と `bootstrap/home/` のファイル（`~/.config/git/config.local` など）を、無いものだけ `$HOME` に置く（同じパスはユーザー別のものを使う）
   - `./setup.sh <ログイン中のユーザー>`（nix-darwin・home-manager の適用）と `mise install`
-  - `bootstrap/keychain.tsv` の Keychain 項目を 1Password（`op read`）から入れる。読めない項目は入力を求める
+  - `bootstrap/keychain-<user>.tsv`（その Mac だけの項目）→ `bootstrap/keychain.tsv` の順に、Keychain 項目を 1Password（`op read`）から入れる。読めない項目は入力を求める
   - gcloud のアカウント別ログイン、agent-vault の初回セットアップ、Claude Code plugin の install（`scripts/install-claude-plugins.sh`）
 
   最後に残りの手作業（アプリのログイン・プライバシー設定の許可など）を表示する。
