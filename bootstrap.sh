@@ -15,10 +15,6 @@
 #   bootstrap/keychain.tsv  <service>\t<account>\t<op:// 参照>。無い項目を op read で入れる（参照が空・読めなければ入力を求める）
 set -uo pipefail
 
-# ターミナルの起動の仕方によっては USER が無い（set -u で最初の参照が落ちる）ので、ログイン名から補う
-USER="${USER:-$(id -un)}"
-export USER
-
 GHQ_ROOT="${GHQ_ROOT:-$HOME/ghq/github.com}"
 DOTFILES="$GHQ_ROOT/it-all-playpark/dotfiles"
 PRIVATE="$GHQ_ROOT/it-all-playpark/dotfiles-private"
@@ -235,7 +231,7 @@ main() {
   check_username
   # Nix のインストーラが書く /etc/bashrc と /etc/nix/nix.conf（/etc/zshrc は nix-darwin が扱わないので残す）
   prepare_etc /etc/bashrc /etc/nix/nix.conf
-  log "setup.sh $USER（sudo は Touch ID / パスワード）"
+  log "setup.sh ${USER}（sudo は Touch ID / パスワード）"
   (cd "$DOTFILES" && ./setup.sh "$USER") || warn "setup.sh が失敗した（流し直せば続きから進む）"
 
   export PATH="$HOME/.claude/bin:/etc/profiles/per-user/$USER/bin:$HOME/.nix-profile/bin:/run/current-system/sw/bin:$PATH"

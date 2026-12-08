@@ -128,13 +128,14 @@ else
   fail "prepare_etc_moves_only_plain_files" "$(ls -la "$TMPROOT/etc")"
 fi
 
-echo "- user_defaults_to_login_name_when_unset"
-# shellcheck disable=SC2016 # $1 / $USER は子の bash で展開させる
-actual="$(env -u USER BOOTSTRAP_LIB=1 bash -u -c 'source "$1" && printf %s "$USER"' _ "$REPO_ROOT/bootstrap.sh" 2>&1 || true)"
-if [ "$actual" = "$(id -un)" ]; then
-  pass "user_defaults_to_login_name_when_unset"
+echo "- no_bare_var_before_non_ascii"
+# macOS の /bin/bash 3.2 は UTF-8 ロケールで $VAR の直後の全角文字の先頭バイトを変数名に含め、
+# set -u で "VAR?: unbound variable" になる。bootstrap.sh は /bin/bash で動くので ${VAR} で区切る
+hits="$(LC_ALL=C grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^ -~[:space:]]' "$REPO_ROOT/bootstrap.sh" || true)"
+if [ -z "$hits" ]; then
+  pass "no_bare_var_before_non_ascii"
 else
-  fail "user_defaults_to_login_name_when_unset" "got: $actual"
+  fail "no_bare_var_before_non_ascii" "$hits"
 fi
 
 echo ""
