@@ -26,6 +26,12 @@ mouse_mode true
 copy_clipboard "system"
 scrollback_editor "nvim"
 
+// 文字幅は code point 単位で数える（mosh 1.4.0 と揃える）。
+// zellij 0.46.0 で既定 true になった grapheme cluster 単位だと、"☁️"(U+2601 U+FE0F) のような
+// 絵文字列を zellij は 2 桁、mosh は 1 桁と数え、mosh 越しに描画がずれて文字が残る・行頭が欠ける。
+// 0.46.0 + mosh で既定のままだと崩れ、false では崩れないことを実測済み。新しい pane から効く。
+grapheme_clusters false
+
 // セッション名を表示
 session_serialization true
 serialize_pane_viewport true
