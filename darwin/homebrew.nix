@@ -39,40 +39,36 @@ in
         restart_service = "changed";
       }
     ];
-    casks = lib.subtractLists excludedCasks (
-      [
-        # インストールするCaskアプリケーションのリスト
-        # Antigravity 2.0 のデスクトップアプリ（旧エディタは別 cask の antigravity-ide）
-        "antigravity"
-        "box-drive"
-        "box-tools"
-        "chatgpt"
-        "claude"
-        "deepl"
-        "font-hack-nerd-font"
-        "google-chrome"
-        "google-drive"
-        "google-japanese-ime"
-        "ghostty"
-        "hhkb"
-        "jump-desktop-connect"
-        "monitorcontrol"
-        "microsoft-teams"
-        "obsidian"
-        "onedrive"
-        "orbstack"
-        "postman"
-        "raycast"
-        "sequel-ace"
-        "setapp"
-        "slack"
-        "zoom"
-        "1password"
-        "1password-cli"
-      ]
-      # 個人機（naramotoyuuji の MacBook と、同じユーザー名の Mac Studio）にだけ入れる
-      ++ lib.optional (username == "naramotoyuuji") "grok-bot"
-    );
+    casks = lib.subtractLists excludedCasks ([
+      # インストールするCaskアプリケーションのリスト
+      # Antigravity 2.0 のデスクトップアプリ（旧エディタは別 cask の antigravity-ide）
+      "antigravity"
+      "box-drive"
+      "box-tools"
+      "chatgpt"
+      "claude"
+      "deepl"
+      "font-hack-nerd-font"
+      "google-chrome"
+      "google-drive"
+      "google-japanese-ime"
+      "ghostty"
+      "hhkb"
+      "jump-desktop-connect"
+      "monitorcontrol"
+      "microsoft-teams"
+      "obsidian"
+      "onedrive"
+      "orbstack"
+      "postman"
+      "raycast"
+      "sequel-ace"
+      "setapp"
+      "slack"
+      "zoom"
+      "1password"
+      "1password-cli"
+    ]);
     masApps = lib.optionalAttrs installMasApps {
       # Mac App Storeからインストールするアプリケーションのリスト
       "1Password for Safari" = 1569813296;

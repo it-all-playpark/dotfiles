@@ -1,11 +1,10 @@
 # shellcheck shell=bash
 # home-manager/lib/claude-code-symlinks.sh
 # dotfiles の claude-code/ にある指示書・hooks・bin を ~/.claude/ 配下へ symlink する処理。
-# home-manager の activation（home-manager/home/default.nix の setupClaudeCode と
-# home-manager/grokbot-linux/default.nix）が、次の変数を決めたうえで source する:
+# home-manager の activation（home-manager/home/default.nix の setupClaudeCode）が、
+# 次の変数を決めたうえで source する:
 #   DOTFILES_CLAUDE     - dotfiles の claude-code/ の絶対パス（symlink 元）
 #   CLAUDE_DIR          - ~/.claude の絶対パス（symlink 先。作成済みであること）
-#   CLAUDE_BIN_EXCLUDE  - bin/ のうち symlink しないファイル名（空白区切り。省略時は除外なし）
 # tests/claude-hooks-symlink.test.sh と tests/claude-bin-symlink.test.sh がマーカーで区間を抜き出して検証する。
 
 # markdown files へのシンボリックリンク
@@ -93,10 +92,6 @@ if [ -d "$DOTFILES_CLAUDE/bin" ]; then
       base="$(basename "$f")"
       case "$base" in
       *.test.sh | *.bats) continue ;;
-      esac
-      # CLAUDE_BIN_EXCLUDE に挙げた名前は張らない（その構成では使わない bin）
-      case " ${CLAUDE_BIN_EXCLUDE:-} " in
-      *" $base "*) continue ;;
       esac
       target="$CLAUDE_DIR/bin/$base"
       if [ -e "$target" ] && [ ! -L "$target" ]; then
