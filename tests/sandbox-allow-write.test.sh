@@ -444,16 +444,16 @@ fi
 
 # ---------------------------------------------------------------------------
 # allow_write_sandbox_only_rule
-# issue #446: 上の分類の原則を RULES.md の Sandbox 節に残す（settings.json にはコメントを書けない）
+# issue #446: 上の分類の原則を .claude/rules/sandbox-settings.md に残す（settings.json にはコメントを書けない）
 # ---------------------------------------------------------------------------
 echo "- allow_write_sandbox_only_rule"
-sandbox_section="$(awk '/^## Sandbox$/ { in_s = 1; next } /^## / { in_s = 0 } in_s' "${REPO_ROOT}/claude-code/RULES.md")"
+settings_rules="$(cat "${REPO_ROOT}/.claude/rules/sandbox-settings.md")"
 # バッククォートは RULES.md の文字どおりに照合するので展開させない
 # shellcheck disable=SC2016
-if grep -E '^- `allowWrite` には sandbox の外のプロセスも読む場所を入れない。sandbox 内のツールのキャッシュ・store は sandbox 専用の場所に置き、`env` でそこへ向ける' <<<"${sandbox_section}" >/dev/null; then
+if grep -E '^- `allowWrite` には sandbox の外のプロセスも読む場所を入れない。sandbox 内のツールのキャッシュ・store は sandbox 専用の場所に置き、`env` でそこへ向ける' <<<"${settings_rules}" >/dev/null; then
   pass "allow_write_sandbox_only_rule"
 else
-  fail "allow_write_sandbox_only_rule" "RULES.md の Sandbox 節に「allowWrite には sandbox の外のプロセスも読む場所を入れない。…env でそこへ向ける」行が無い"
+  fail "allow_write_sandbox_only_rule" ".claude/rules/sandbox-settings.md に「allowWrite には sandbox の外のプロセスも読む場所を入れない。…env でそこへ向ける」行が無い"
 fi
 
 # ---------------------------------------------------------------------------
