@@ -159,7 +159,7 @@ sandbox に塞がれたら:
 - 2026-10-14 plugin cache の glob（`~/.claude/plugins/cache/playpark/*` の bare / bash / python3 形）を撤去: `*` が `..` に一致し、
   `bash ~/.claude/plugins/cache/playpark/../../../../../../private/tmp/claude-501/x.sh` で $TMPDIR のスクリプトが sandbox 外で
   走ることを実測した。cache 内にも local-verify / run-tests / pr-push など作業ツリーのコードを実行する bin があり、bare 名では
-  UNREGISTERED_BINS にしているのにフルパスで素通りしていた。30 日の transcript でフルパス実行は 3,481 回中 1 回（mem-triage）。
+  sandbox 内に分類しているのにフルパスで素通りしていた。30 日の transcript でフルパス実行は 3,481 回中 1 回（mem-triage）。
   sandbox 外が要る mem-triage（/bin/ps）は plugin の bin/ に足して bare 名で登録した（同じく登録した generate-thumbnail は、
   2026-10-26 に Codex を shell なし read-only で起動する形にして sandbox 内で動くようにし、除外を撤去した）。
   同日、corporate-site の daily-blog-factory/scripts/*（bare / bash / bash $HOME、worktrees/** 版の 6 行）も同じ形なので撤去し、
