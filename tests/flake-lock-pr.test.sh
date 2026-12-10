@@ -32,7 +32,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
-# gh の stub: 引数を GH_LOG に 1 行ずつ残す。GH_FAIL_CREATE / GH_FAIL_MERGE で失敗させる
+# gh の stub: 引数を GH_LOG に 1 行ずつ残す。GH_FAIL_CREATE / GH_FAIL_MERGE で失敗させる。
+# pr view は GH_PR_OPEN があれば開いた PR の URL を返す（本物は --jq で OPEN 以外を空にする）
 mkdir -p "$TMPROOT/bin"
 cat >"$TMPROOT/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -40,6 +41,7 @@ echo "$*" >>"$GH_LOG"
 case "$1 $2" in
   "pr create") [ -z "${GH_FAIL_CREATE:-}" ] || exit 1; echo "https://github.com/o/r/pull/1" ;;
   "pr merge") [ -z "${GH_FAIL_MERGE:-}" ] || exit 1 ;;
+  "pr view") [ -z "${GH_PR_OPEN:-}" ] || echo "https://github.com/o/r/pull/9" ;;
 esac
 EOF
 chmod +x "$TMPROOT/bin/gh"
@@ -72,6 +74,16 @@ run() {
 
 remote_branches() {
   git -C "$1/../origin.git" for-each-ref --format='%(refname:short)' refs/heads/ | grep -v '^main$' || true
+}
+
+# open_pr <work> <lock>: 未 merge の flake.lock PR の branch を 1 本作る（作業ツリーの lock は HEAD に戻る）
+open_pr() {
+  echo "$2" >"$1/flake.lock"
+  run "$1"
+  [ "$RC" -eq 0 ] && [ -n "$(remote_branches "$1")" ] || {
+    echo "open_pr failed: rc=$RC out=$OUT" >&2
+    exit 1
+  }
 }
 
 echo "=== flake-lock-pr tests ==="
@@ -152,6 +164,67 @@ if [ "$RC" -eq 0 ] && [ "$(cat "$W/flake.lock")" = lock-v1 ] && [[ $OUT == *"aut
   pass "auto_merge_failure_only_warns"
 else
   fail "auto_merge_failure_only_warns" "rc=$RC lock=$(cat "$W/flake.lock") out=$OUT"
+fi
+
+echo "- same_lock_on_main_is_not_pushed"
+W="$(setup onmain)"
+other="$TMPROOT/onmain/other"
+git clone -q "$W/../origin.git" "$other"
+echo lock-v2 >"$other/flake.lock"
+git -C "$other" commit -q -am "merged lock"
+git -C "$other" push -q origin main
+echo lock-v2 >"$W/flake.lock"
+run "$W"
+if [ "$RC" -eq 0 ] && [ -z "$(remote_branches "$W")" ] && [ ! -s "$GH_LOG" ] && [ "$(cat "$W/flake.lock")" = lock-v1 ]; then
+  pass "same_lock_on_main_is_not_pushed"
+else
+  fail "same_lock_on_main_is_not_pushed" "rc=$RC branches=$(remote_branches "$W") lock=$(cat "$W/flake.lock") gh=$(cat "$GH_LOG") out=$OUT"
+fi
+
+echo "- same_lock_as_open_pr_is_not_pushed_again"
+W="$(setup dup)"
+open_pr "$W" lock-v2
+first="$(remote_branches "$W")"
+first_sha="$(git -C "$W/../origin.git" rev-parse "$first")"
+echo lock-v2 >"$W/flake.lock"
+run "$W"
+if [ "$RC" -eq 0 ] && [ "$(remote_branches "$W")" = "$first" ] &&
+  [ "$(git -C "$W/../origin.git" rev-parse "$first")" = "$first_sha" ] && [ ! -s "$GH_LOG" ] &&
+  [ "$(cat "$W/flake.lock")" = lock-v1 ]; then
+  pass "same_lock_as_open_pr_is_not_pushed_again"
+else
+  fail "same_lock_as_open_pr_is_not_pushed_again" "rc=$RC branches=$(remote_branches "$W") gh=$(cat "$GH_LOG") out=$OUT"
+fi
+
+echo "- newer_lock_updates_open_pr_branch"
+W="$(setup newer)"
+open_pr "$W" lock-v2
+first="$(remote_branches "$W")"
+echo lock-v3 >"$W/flake.lock"
+GH_PR_OPEN=1 run "$W"
+origin="$W/../origin.git"
+if [ "$RC" -eq 0 ] && [ "$(remote_branches "$W")" = "$first" ] &&
+  [ "$(git -C "$origin" show "$first:flake.lock")" = lock-v3 ] &&
+  [ "$(git -C "$origin" rev-parse "$first^")" = "$(git -C "$origin" rev-parse main)" ] &&
+  ! grep -q '^pr create' "$GH_LOG" && grep -q '^pr merge https://github.com/o/r/pull/9 --auto --merge' "$GH_LOG" &&
+  [ "$(cat "$W/flake.lock")" = lock-v1 ]; then
+  pass "newer_lock_updates_open_pr_branch"
+else
+  fail "newer_lock_updates_open_pr_branch" "rc=$RC branches=$(remote_branches "$W") gh=$(cat "$GH_LOG") out=$OUT"
+fi
+
+echo "- leftover_branch_without_open_pr_gets_new_pr"
+W="$(setup leftover)"
+open_pr "$W" lock-v2
+first="$(remote_branches "$W")"
+echo lock-v3 >"$W/flake.lock"
+run "$W"
+if [ "$RC" -eq 0 ] && [ "$(remote_branches "$W")" = "$first" ] &&
+  [ "$(git -C "$W/../origin.git" show "$first:flake.lock")" = lock-v3 ] &&
+  grep -q "^pr create --base main --head $first " "$GH_LOG"; then
+  pass "leftover_branch_without_open_pr_gets_new_pr"
+else
+  fail "leftover_branch_without_open_pr_gets_new_pr" "rc=$RC branches=$(remote_branches "$W") gh=$(cat "$GH_LOG") out=$OUT"
 fi
 
 echo ""
