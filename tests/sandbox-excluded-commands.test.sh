@@ -8,8 +8,8 @@
 # (resolved via PATH once skills#582 (dev-flow/playpark-core) and skills#585
 # (playpark-skills)'s bin/ wrappers are installed) are registered in both their argument-less
 # form (`<name>`) and argument-taking form (`<name> *`), that every bin in
-# the skills checkout's plugins/*/bin/ is registered or listed in
-# UNREGISTERED_BINS with a reason (issue #238), and that the
+# the skills checkout's plugins/*/bin/ is excluded or not exactly as the plugin's
+# bin-sandbox.tsv classifies it (issue #238), and that the
 # pre-existing entries (zernio, etc.) are preserved
 # unchanged. The .claude/skills 系 9 件は issue #179 で削除済み
 # （skills#584 の 3 plugin 化に追従）。
@@ -102,122 +102,69 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# skills_bins_registered / skills_bins_check_detects_unregistered
-# skills の plugins/*/bin/ にある bare 名は、sandbox 外で動かす必要があるものだけ
-# excludedCommands に登録する。登録しない bin は理由つきでここに書く（"<name>|<reason>"）。
-# どちらにも無い bin は分類漏れとして落とす（issue #238）。
+# skills_bins_match_classification / skills_bins_check_detects_mismatch
+# skills の plugins/<plugin>/bin/ にある bare 名は、plugin 側の plugins/<plugin>/bin-sandbox.tsv が
+# inside（sandbox 内で動かす）/ outside（sandbox 外が要る）に分類する（理由もそこに書く）。
+# ここでは excludedCommands がその分類に合っているかだけを見る:
+#   outside → bare 形と ` *` 形の両方が excludedCommands にある
+#   inside  → どちらも excludedCommands に無い（外に出すと repo のコードを実行する bin が脱出口になる）
+#   分類が無い bin（tsv の行が無い・tsv が無い）は判断できないので落とす（issue #238）
+# 分類を plugin 側に置くので、inside の bin を足すたびにここへ後追いで書き足さなくてよい。
 # ---------------------------------------------------------------------------
-UNREGISTERED_BINS=(
-  "workspace-prebuild|repo の pnpm build を実行する。sandbox 外に出すと脱出口になる"
-  "run-tests|repo の tests/run-*.sh や pnpm test を実行する。sandbox 外に出すと脱出口になる"
-  "detect-and-install|repo の依存を install する（postinstall は repo の任意コード）。sandbox 外に出すと脱出口になる（skills #868）"
-  "ensure-worktree-deps|detect-and-install を呼ぶ。sandbox 外に出すと脱出口になる（skills #868）"
-  "redgreen-verify|repo のテストを実行する。sandbox 外に出すと脱出口になる（skills #868）"
-  "pre-commit-hook|repo の pre-commit hook（repo の任意コード）を git hook run で実行する。sandbox 外に出すと脱出口になる（claude-plugins #1188）"
-  "pre-push-hook|repo の pre-push hook（repo の任意コード）を git hook run で実行する。sandbox 外に出すと脱出口になる（claude-plugins #1435）"
-  "local-verify|repo が宣言した検証コマンドを worktree で bash -c 実行する。sandbox 外に出すと脱出口になる（skills #863）"
-  "verify-snapshot|clone に detect-and-install（postinstall は repo の任意コード）を走らせる。sandbox 外に出すと脱出口になる（claude-plugins #1457）"
-  "devflow-stage|worktree で git add -A と reset を行い index だけを書く。gh も .git/config の書き込みも無い（claude-plugins #1459）"
-  "ci-wait|gh も git 書き込みも呼ばない"
-  "ac-lint|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "analyze-issue|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "check-ci|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "cross-repo-artifacts|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "detect-stack|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "dev-flow-prerun|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "dev-flow-ready-set|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "diff-risk-classify|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "diff-triage|worktree の git status / git diff --numstat を読むだけで、push / fetch / gh を呼ばず .git/config を書かない"
-  "merge-tier-facts|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "pr-iterate-prerun|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "pr-push|push と pre-push hook（repo の任意コード）を sandbox 内で走らせる（skills #871）"
-  "conflict-autoresolve|worktree 内のローカル merge だけで push / fetch / gh を呼ばない"
-  "secfloor-classify|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "security-review-scope|worktree の git diff を node で判定するだけで、.git/config を書かず ssh / Keychain / ソケットも使わない"
-  "security-review-codex-prep|保存先（TMPDIR の配下）に prompt.md・schema.json・cwd/ を node で書くだけで、git / gh・ssh・Keychain を使わない"
-  "security-review-codex-result|保存先の result.json を node で読んで判定するだけで、git / gh・ssh・Keychain を使わない"
-  "structural-classify|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "veridelta-archive|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "worktree-diff-hash|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "worktree-teardown|git / gh は sandbox 内で認証され、.git/config を書かない（skills #871）"
-  "porcelain-verdict|node で porcelain 行を判定するだけで、git / gh を呼ばない（claude-plugins #1284）"
-  "pr-closes-check|読み取りの gh pr view だけで、gh は sandbox 内で認証され .git/config を書かない（claude-plugins #1311）"
-  "test-commands-prepare|git show / ls-tree で origin/<base> を読み TMPDIR の配下にだけ書く。.git/config を書かない（claude-plugins #1278）"
-  "gmail-cleanup|gws の資格情報（~/.config/gws）は sandbox 内で読める"
-  "gmail-receipts|gws の資格情報（~/.config/gws）は sandbox 内で読める"
-  "ga-analyzer-fetch|GA4 API（*.googleapis.com）は sandbox 内から届く"
-  "repo-dashboard|読み取りの gh（repo view / issue list / pr list / api）と jq だけで、gh は sandbox 内で認証され .git/config を書かない"
-  "generate-thumbnail|codex を shell なし read-only で sandbox 用の CODEX_HOME から起動し、画像の書き込みは script だけが行う（claude-plugins #1115）"
-  "skill-creator-init|gh も git 書き込みも呼ばない"
-  "sns-announce-check-length|gh も git 書き込みも呼ばない"
-  "sns-announce-extract-metadata|gh も git 書き込みも呼ばない"
-  "sns-announce-get-posting-time|gh も git 書き込みも呼ばない"
-  "sns-announce-load-config|gh も git 書き込みも呼ばない"
-  "meeting|launchctl / osascript / claude -p を呼ぶので sandbox 外に出さない。setup / install は人間がターミナルで実行する"
-  "security-review-isolated|claude -p を起動するので sandbox 外に出さない。人間がターミナルで実行する CLI（claude-plugins #1083）"
-)
 SKILLS_PLUGINS_DIR="${SKILLS_PLUGINS_DIR:-${HOME}/ghq/github.com/it-all-playpark/claude-plugins/plugins}"
 
-is_intentionally_unregistered() {
-  local entry
-  for entry in "${UNREGISTERED_BINS[@]}"; do
-    [ "${entry%%|*}" = "$1" ] && return 0
-  done
-  return 1
-}
-
-# plugins dir の bin のうち、bare 形・` *` 形のどちらかが未登録で、許可リストにも無いものを出す
-unregistered_skills_bins() {
-  local bin name
+# plugins dir の bin のうち分類と excludedCommands が合わないものを "<理由>: <name>" の形で出す
+mismatched_skills_bins() {
+  local bin name plugin_dir tsv where
   for bin in "$1"/*/bin/*; do
     [ -f "${bin}" ] || continue
     name="$(basename "${bin}")"
-    is_intentionally_unregistered "${name}" && continue
-    if ! has_entry "${name}" || ! has_entry "${name} *"; then
-      echo "${name}"
-    fi
+    plugin_dir="$(dirname "$(dirname "${bin}")")"
+    tsv="${plugin_dir}/bin-sandbox.tsv"
+    where=""
+    [ -f "${tsv}" ] && where="$(awk -F'\t' -v n="${name}" '$1 == n { print $2; exit }' "${tsv}")"
+    case "${where}" in
+    outside)
+      if ! has_entry "${name}" || ! has_entry "${name} *"; then echo "outside but not excluded: ${name}"; fi
+      ;;
+    inside)
+      if has_entry "${name}" || has_entry "${name} *"; then echo "inside but excluded: ${name}"; fi
+      ;;
+    *) echo "unclassified: ${name}" ;;
+    esac
   done
 }
 
-echo "- skills_bins_registered"
+echo "- skills_bins_match_classification"
 if [ -d "${SKILLS_PLUGINS_DIR}" ]; then
-  unregistered="$(unregistered_skills_bins "${SKILLS_PLUGINS_DIR}" | tr '\n' ' ')"
-  if [ -z "${unregistered}" ]; then
-    pass "skills_bins_registered"
+  mismatched="$(mismatched_skills_bins "${SKILLS_PLUGINS_DIR}" | paste -sd ',' -)"
+  if [ -z "${mismatched}" ]; then
+    pass "skills_bins_match_classification"
   else
-    fail "skills_bins_registered" "Not in excludedCommands nor UNREGISTERED_BINS: ${unregistered}"
+    fail "skills_bins_match_classification" "excludedCommands does not match bin-sandbox.tsv: ${mismatched}"
   fi
 else
-  echo "  SKIP: skills_bins_registered (${SKILLS_PLUGINS_DIR} not found)"
+  echo "  SKIP: skills_bins_match_classification (${SKILLS_PLUGINS_DIR} not found)"
 fi
 
-# UNREGISTERED_BINS に書いた bin は excludedCommands に入れない（両方にあると理由が嘘になる）
-echo "- unregistered_bins_not_excluded"
-excluded_unregistered=()
-for entry in "${UNREGISTERED_BINS[@]}"; do
-  name="${entry%%|*}"
-  if has_entry "${name}"; then excluded_unregistered+=("${name}"); fi
-  if has_entry "${name} *"; then excluded_unregistered+=("${name} *"); fi
-done
-if [ "${#excluded_unregistered[@]}" -eq 0 ]; then
-  pass "unregistered_bins_not_excluded"
-else
-  fail "unregistered_bins_not_excluded" "Listed in UNREGISTERED_BINS but present in excludedCommands: ${excluded_unregistered[*]}"
-fi
-
-# 突き合わせ自体が未登録の bin を検出できることを fixture で確かめる（checkout 無しでも走る）
-echo "- skills_bins_check_detects_unregistered"
+# 突き合わせ自体が分類漏れ・分類との食い違いを検出できることを fixture で確かめる（checkout 無しでも走る）
+echo "- skills_bins_check_detects_mismatch"
 FIXTURE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sandbox-excluded-fixture.XXXXXX")"
 trap 'rm -rf "${FIXTURE_DIR}"' EXIT
-mkdir -p "${FIXTURE_DIR}/dev-flow/bin" "${FIXTURE_DIR}/playpark-core/bin"
+mkdir -p "${FIXTURE_DIR}/dev-flow/bin" "${FIXTURE_DIR}/playpark-core/bin" "${FIXTURE_DIR}/no-tsv/bin"
 touch "${FIXTURE_DIR}/dev-flow/bin/ci-wait" \
-  "${FIXTURE_DIR}/dev-flow/bin/unregistered-fixture-bin" \
-  "${FIXTURE_DIR}/playpark-core/bin/journal"
-detected="$(unregistered_skills_bins "${FIXTURE_DIR}")"
-if [ "${detected}" = "unregistered-fixture-bin" ]; then
-  pass "skills_bins_check_detects_unregistered"
+  "${FIXTURE_DIR}/dev-flow/bin/unclassified-fixture-bin" \
+  "${FIXTURE_DIR}/dev-flow/bin/outside-fixture-bin" \
+  "${FIXTURE_DIR}/playpark-core/bin/journal" \
+  "${FIXTURE_DIR}/no-tsv/bin/no-tsv-fixture-bin"
+printf '# header\nci-wait\tinside\tr\noutside-fixture-bin\toutside\tr\n' >"${FIXTURE_DIR}/dev-flow/bin-sandbox.tsv"
+printf 'journal\tinside\tr\n' >"${FIXTURE_DIR}/playpark-core/bin-sandbox.tsv"
+detected="$(mismatched_skills_bins "${FIXTURE_DIR}" | sort | paste -sd ',' -)"
+expected="inside but excluded: journal,outside but not excluded: outside-fixture-bin,unclassified: no-tsv-fixture-bin,unclassified: unclassified-fixture-bin"
+if [ "${detected}" = "${expected}" ]; then
+  pass "skills_bins_check_detects_mismatch"
 else
-  fail "skills_bins_check_detects_unregistered" "Expected only unregistered-fixture-bin, got: ${detected:-<none>}"
+  fail "skills_bins_check_detects_mismatch" "Expected ${expected}, got: ${detected:-<none>}"
 fi
 
 # ---------------------------------------------------------------------------
