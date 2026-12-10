@@ -324,17 +324,19 @@ fi
 # uv_cache_dir_rule_near_excluded_commands
 # issue #317: env の UV_CACHE_DIR（sandbox 内から書ける場所）は excludedCommands の
 # sandbox 外の起動にも渡る。settings.json にはコメントを書けないので、uv を使うものを
-# excludedCommands に足すときは UV_CACHE_DIR を外す旨を RULES.md の Sandbox 節に残す。
+# excludedCommands に足すときは UV_CACHE_DIR を外す旨を .claude/rules/sandbox-settings.md に残す。
 # ---------------------------------------------------------------------------
 echo "- uv_cache_dir_rule_near_excluded_commands"
 RULES="${REPO_ROOT}/claude-code/RULES.md"
 sandbox_section="$(awk '/^## Sandbox$/ { in_s = 1; next } /^## / { in_s = 0 } in_s' "${RULES}")"
+# settings を変えるときの制約は settings.json を開いたときだけ読み込む path-scoped rule に置く
+settings_rules="$(cat "${REPO_ROOT}/.claude/rules/sandbox-settings.md")"
 # バッククォートは RULES.md の文字どおりに照合するので展開させない
 # shellcheck disable=SC2016
-if grep -E '^- .*uv.*`excludedCommands`.*`UV_CACHE_DIR` を外す' <<<"${sandbox_section}" >/dev/null; then
+if grep -E '^- .*uv.*`excludedCommands`.*`UV_CACHE_DIR` を外す' <<<"${settings_rules}" >/dev/null; then
   pass "uv_cache_dir_rule_near_excluded_commands"
 else
-  fail "uv_cache_dir_rule_near_excluded_commands" "RULES.md の Sandbox 節に「uv を使うものを excludedCommands に足すときは UV_CACHE_DIR を外す」行が無い"
+  fail "uv_cache_dir_rule_near_excluded_commands" ".claude/rules/sandbox-settings.md に「uv を使うものを excludedCommands に足すときは UV_CACHE_DIR を外す」行が無い"
 fi
 
 # ---------------------------------------------------------------------------
@@ -344,11 +346,11 @@ fi
 # ---------------------------------------------------------------------------
 echo "- sandbox_writable_env_host_exec_rule_after_uv_rule"
 # shellcheck disable=SC2016
-if grep -A1 -E '^- .*uv.*`excludedCommands`.*`UV_CACHE_DIR` を外す' <<<"${sandbox_section}" | tail -n +2 |
+if grep -A1 -E '^- .*uv.*`excludedCommands`.*`UV_CACHE_DIR` を外す' <<<"${settings_rules}" | tail -n +2 |
   grep -E '^- settings\.json の `env` で sandbox 内から書ける場所.*`HOST_EXEC_ENV`.*host-exec の起動から外す' >/dev/null; then
   pass "sandbox_writable_env_host_exec_rule_after_uv_rule"
 else
-  fail "sandbox_writable_env_host_exec_rule_after_uv_rule" "RULES.md の Sandbox 節の uv の行の直後に「settings.json の env で sandbox 内から書ける場所を指す変数は、HOST_EXEC_ENV で host-exec の起動から外す」行が無い"
+  fail "sandbox_writable_env_host_exec_rule_after_uv_rule" ".claude/rules/sandbox-settings.md の uv の行の直後に「settings.json の env で sandbox 内から書ける場所を指す変数は、HOST_EXEC_ENV で host-exec の起動から外す」行が無い"
 fi
 
 # ---------------------------------------------------------------------------
@@ -359,8 +361,8 @@ fi
 # ---------------------------------------------------------------------------
 echo "- xdg_cache_home_rules"
 # shellcheck disable=SC2016
-if ! grep -E '^- `XDG_CACHE_HOME` のキャッシュを使うもの.*`excludedCommands`.*`XDG_CACHE_HOME` を外す' <<<"${sandbox_section}" >/dev/null; then
-  fail "xdg_cache_home_rules" "RULES.md の Sandbox 節に「XDG_CACHE_HOME のキャッシュを使うものを excludedCommands に足すときは XDG_CACHE_HOME を外す」行が無い"
+if ! grep -E '^- `XDG_CACHE_HOME` のキャッシュを使うもの.*`excludedCommands`.*`XDG_CACHE_HOME` を外す' <<<"${settings_rules}" >/dev/null; then
+  fail "xdg_cache_home_rules" ".claude/rules/sandbox-settings.md に「XDG_CACHE_HOME のキャッシュを使うものを excludedCommands に足すときは XDG_CACHE_HOME を外す」行が無い"
 elif ! grep -E '^- 依存の install が postinstall.*EPERM.*settings\.json の `env` の `XDG_CACHE_HOME`' <<<"${sandbox_section}" >/dev/null; then
   fail "xdg_cache_home_rules" "RULES.md の Sandbox 節の postinstall の EPERM の行が settings.json の env の XDG_CACHE_HOME を案内していない"
 else

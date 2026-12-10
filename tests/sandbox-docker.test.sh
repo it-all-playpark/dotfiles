@@ -171,7 +171,7 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# rules_docker_vm: RULES.md の「使えるもの」に docker-vm の使い方（VM の rootless docker・
+# rules_docker_vm: .claude/rules/sandbox-settings.md の docker-vm 節に docker-vm の使い方（VM の rootless docker・
 # /private/tmp/claude だけの mount と build context / docker cp・BuildKit はレジストリを問わず Mac 側の CLI で
 # トークンを取るので手元に無いイメージは VM 側で pull が要り、build では docker-vm が参照イメージを自動で pull し、
 # compose の build と --pull は手で docker-vm pull する・VM の外向き通信は許可リスト（allowedDomains と vm-domains.txt）で絞られ、足りないホストはプロキシの
@@ -179,7 +179,7 @@ fi
 # テストやスクリプトには素の docker を書いて DOCKER のような差し替え変数を repo に持ち込まないことも書かれている
 # -----------------------------------------------------------------------------
 echo "- rules_docker_vm"
-rules_line="$(awk '/^使えるもの:/ { f = 1; next } f && /^$/ { exit } f && /^- docker-vm:/' "${REPO_ROOT}/claude-code/RULES.md")"
+rules_line="$(grep -E '^- docker-vm:' "${REPO_ROOT}/.claude/rules/sandbox-settings.md" || true)"
 missing=()
 # shellcheck disable=SC2016 # 意図的: RULES.md のバッククォートを文字列として探す
 for want in "rootless docker" '`/private/tmp/claude` だけ' "build context" '`docker cp`' \
@@ -198,6 +198,28 @@ if [ -n "${rules_line}" ] && [ "${#missing[@]}" -eq 0 ]; then
   pass "rules_docker_vm"
 else
   fail "rules_docker_vm" "line=${rules_line:-<none>} missing=${missing[*]:-}"
+fi
+
+# -----------------------------------------------------------------------------
+# rules_docker_vm_short: 毎セッション載る RULES.md の「使えるもの」の docker-vm の行は、使うときに要る要点
+# （素の docker が VM に回る・mount は /private/tmp/claude だけ・手元に無いイメージは docker-vm pull）と、
+# 外向き通信の直し方の置き場（.claude/rules/sandbox-settings.md）を持つ
+# -----------------------------------------------------------------------------
+echo "- rules_docker_vm_short"
+short_line="$(awk '/^使えるもの:/ { f = 1; next } f && /^$/ { exit } f && /^- docker-vm:/' "${REPO_ROOT}/claude-code/RULES.md")"
+missing=()
+# shellcheck disable=SC2016 # 意図的: RULES.md のバッククォートを文字列として探す
+for want in 'sandbox 内では素の `docker` も docker-vm に回る' '`/private/tmp/claude` だけ' '`docker-vm pull`' \
+  '`.claude/rules/sandbox-settings.md`'; do
+  case "${short_line}" in
+  *"${want}"*) ;;
+  *) missing+=("${want}") ;;
+  esac
+done
+if [ -n "${short_line}" ] && [ "${#missing[@]}" -eq 0 ]; then
+  pass "rules_docker_vm_short"
+else
+  fail "rules_docker_vm_short" "line=${short_line:-<none>} missing=${missing[*]:-}"
 fi
 
 # -----------------------------------------------------------------------------

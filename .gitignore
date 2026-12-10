@@ -1,5 +1,6 @@
-# Claude Code - sensitive and runtime data
-.claude/
+# Claude Code - sensitive and runtime data（.claude/rules は追跡する path-scoped rule）
+.claude/*
+!.claude/rules/
 .antigravitycli/
 claude-code/.credentials.json
 claude-code/history.jsonl
