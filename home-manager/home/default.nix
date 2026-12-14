@@ -282,6 +282,17 @@ in
         ln -sfn "$src" "$target"
       done
 
+      # AGENTS.md（Codex の global instructions）は dotfiles が持つ。既存の実体ファイルは退避する
+      if [ -f "$DOTFILES_CODEX/AGENTS.md" ]; then
+        agents_target="$CODEX_DIR/AGENTS.md"
+        if [ -e "$agents_target" ] && [ ! -L "$agents_target" ]; then
+          backup="$CODEX_DIR/AGENTS.md.backup.$(date +%Y%m%d%H%M%S)"
+          echo "Backing up existing $agents_target to $backup"
+          mv "$agents_target" "$backup"
+        fi
+        ln -sfn "$DOTFILES_CODEX/AGENTS.md" "$agents_target"
+      fi
+
       # rules は runtime で更新されるためローカル実体ファイルを保持する
       rules_dir="$CODEX_DIR/rules"
       if [ -L "$rules_dir" ]; then

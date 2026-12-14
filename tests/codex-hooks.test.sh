@@ -69,7 +69,8 @@ pretool_out="$(
   jq -n '{tool_name:"Bash", tool_input:{command:"echo $PROD_DATABASE_URL"}}' |
     "$HOOK_DIR/pretool-bash-credential-guard.sh"
 )"
-if [[ $(printf '%s' "$pretool_out" | jq -r '.hookSpecificOutput.permissionDecision // empty') == "ask" ]]; then
+if [[ $(printf '%s' "$pretool_out" | jq -r '.hookSpecificOutput.permissionDecision // empty') == "deny" ]] &&
+  [[ -n $(printf '%s' "$pretool_out" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty') ]]; then
   pass "pretool credential guard detects prod env"
 else
   fail "pretool credential guard detects prod env" "unexpected output: $pretool_out"
@@ -104,15 +105,37 @@ else
   fail "pretool credential guard passes benign command" "rc=$benign_rc output=$benign_out"
 fi
 
+# Codex の Bash の tool_response は出力全体の文字列。PostToolUse は出力の書き換えを受け付けないので、
+# decision:block の reason（model に渡る結果を置き換える）にマスク済みの出力を入れる
 posttool_out="$(
-  jq -n --arg stdout 'TOKEN=ghp_1234567890123456789012345678901234567890' \
-    '{tool_name:"Bash", tool_response:{stdout:$stdout, stderr:""}}' |
+  jq -n --arg out 'TOKEN=ghp_1234567890123456789012345678901234567890' \
+    '{tool_name:"Bash", tool_response:$out}' |
     "$HOOK_DIR/posttool-secret-mask.sh"
 )"
-if printf '%s' "$posttool_out" | jq -e '.hookSpecificOutput.updatedToolOutput.stdout | contains("[REDACTED:GITHUB_TOKEN]")' >/dev/null; then
-  pass "posttool secret mask redacts token"
+if [[ $(printf '%s' "$posttool_out" | jq -r '.decision // empty') == "block" ]] &&
+  printf '%s' "$posttool_out" | jq -e '.reason | contains("[REDACTED:GITHUB_TOKEN]") and (contains("ghp_") | not)' >/dev/null; then
+  pass "posttool secret mask replaces output with redacted text"
 else
-  fail "posttool secret mask redacts token" "unexpected output: $posttool_out"
+  fail "posttool secret mask replaces output with redacted text" "unexpected output: $posttool_out"
+fi
+
+set +e
+posttool_clean_out="$(
+  jq -n '{tool_name:"Bash", tool_response:"hello"}' |
+    "$HOOK_DIR/posttool-secret-mask.sh"
+)"
+posttool_clean_rc=$?
+set -e
+if [[ $posttool_clean_rc -eq 0 && -z $posttool_clean_out ]]; then
+  pass "posttool secret mask passes output without secrets"
+else
+  fail "posttool secret mask passes output without secrets" "rc=$posttool_clean_rc output=$posttool_clean_out"
+fi
+
+if grep -q '^@' "$REPO_ROOT/codex/AGENTS.md"; then
+  fail "codex AGENTS.md has no @import lines" "Codex does not expand @file; write the rules inline"
+else
+  pass "codex AGENTS.md has no @import lines"
 fi
 
 CODEX_HOME="$TMPROOT/codex" "$HOOK_DIR/permission-journal.sh" <<'JSON'
