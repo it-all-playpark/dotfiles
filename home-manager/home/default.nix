@@ -427,7 +427,8 @@ in
         # /hooks の hook の信頼とフォルダの信頼を引き継ぐ。消すと Codex は信頼の無い hook を
         # 黙って飛ばし、guard が update のたびに止まる（理由は carry-codex-trust.sh の冒頭）
         if [ -f "$DOTFILES_CODEX/lib/carry-codex-trust.sh" ]; then
-          carried="$(bash "$DOTFILES_CODEX/lib/carry-codex-trust.sh" "$CODEX_DIR/config.toml" "$CODEX_DIR/config.base.toml" "$CODEX_DIR/config.local.toml")" || {
+          # activation の PATH には awk が無い（home-manager は stateVersion 22.11 以降 PATH を空から組む）
+          carried="$(PATH="${pkgs.gawk}/bin:$PATH" bash "$DOTFILES_CODEX/lib/carry-codex-trust.sh" "$CODEX_DIR/config.toml" "$CODEX_DIR/config.base.toml" "$CODEX_DIR/config.local.toml")" || {
             carried=""
             echo "Warning: could not carry Codex trust over; re-trust the hooks in Codex /hooks." >&2
           }

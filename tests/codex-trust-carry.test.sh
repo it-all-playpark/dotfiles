@@ -141,6 +141,14 @@ fi
 call_line="$(grep -n 'carry-codex-trust.sh" "$CODEX_DIR/config.toml"' "$NIX_FILE" | head -1 | cut -d: -f1 || true)"
 # shellcheck disable=SC2016
 mv_line="$(grep -n 'mv "$tmp_config" "$CODEX_DIR/config.toml"' "$NIX_FILE" | head -1 | cut -d: -f1 || true)"
+# home-manager builds the activation PATH from scratch (no awk), so the call
+# must bring its own awk; without it the carry fails and only warns.
+# shellcheck disable=SC2016
+awk_line="$(grep -n 'PATH="${pkgs.gawk}/bin:$PATH" bash "$DOTFILES_CODEX/lib/carry-codex-trust.sh"' "$NIX_FILE" | head -1 | cut -d: -f1 || true)"
+# shellcheck disable=SC2016
+check "activation puts awk on PATH for the carry script" \
+  "$([[ -n $awk_line ]] && echo 1 || echo 0)" 'no PATH=${pkgs.gawk}/bin prefix on the call'
+
 check "activation carries hook trust before replacing config.toml" \
   "$([[ -n $call_line && -n $mv_line && $call_line -lt $mv_line ]] && echo 1 || echo 0)" \
   "call=$call_line mv=$mv_line"
