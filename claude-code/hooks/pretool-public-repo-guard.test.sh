@@ -225,6 +225,18 @@ run_case "24d_gh_repo_private_target_passes" "$R" "gh issue create --repo acme-t
 run_case "25a_missing_checkout_public_cwd_asks" "$R" "gh issue create --repo acme-test/nowhere --title t --body-file leak.md" ask
 run_case "25b_missing_checkout_private_cwd_passes" "$P" "python3 $SCRIPT --title t --body-file leak.md --repo acme-test/nowhere" pass
 
+# 26. gh api で PR / issue / comment に値を送る形（クラウドの gh は REST だけ）。提出先は path の OWNER/NAME
+run_case "26a_gh_api_pulls_body_file_asks" "$P" "gh api repos/acme-test/pubrepo/pulls -f title=t -F body=@leak.md" ask
+run_case "26b_gh_api_comment_inline_asks" "$P" "gh api -X POST repos/acme-test/pubrepo/issues/1/comments -f body='call $PHONE'" ask
+run_case "26c_gh_api_input_file_asks" "$P" "gh api repos/acme-test/pubrepo/issues --input leak.md" ask
+run_case "26d_gh_api_clean_passes" "$R" "gh api repos/acme-test/pubrepo/pulls -f title=t -F body=@clean.md" pass
+run_case "26e_gh_api_read_passes" "$P" "gh api repos/acme-test/pubrepo/pulls/1 --jq .body" pass
+run_case "26f_gh_api_private_target_passes" "$R" "gh api repos/acme-test/privrepo/pulls -f title=t -F body=@leak.md" pass
+# 27. ghq に無い repo は PUBLIC_GUARD_CHECKOUT_ROOT/<NAME>（クラウドの配置）で探す
+mkdir -p "$TMPROOT/flat/flatpub"
+touch "$TMPROOT/flat/flatpub/.public-repo"
+PUBLIC_GUARD_CHECKOUT_ROOT="$TMPROOT/flat" run_case "27a_checkout_root_public_target_asks" "$P" "gh api repos/acme-test/flatpub/pulls -f title=t -F body=@leak.md" ask
+run_case "27b_without_checkout_root_falls_back_to_cwd" "$P" "gh api repos/acme-test/flatpub/pulls -f title=t -F body=@leak.md" pass
 echo ""
 echo "Results: ${PASS} passed, ${FAIL} failed"
 if [[ $FAIL -gt 0 ]]; then

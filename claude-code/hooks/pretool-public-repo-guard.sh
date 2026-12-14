@@ -20,6 +20,9 @@
 #     全ローカルブランチ（--branches --not --remotes）を検査する
 #   - gh pr|issue create|comment|edit と、gh を内部で呼ぶ起票スクリプト（dev-flow git-issue の
 #     create_issue.py）: コマンド文字列（--title / --body）と --body-file / -F のファイル
+#   - gh api で repos/OWNER/NAME/{pulls,issues}… に値を送るもの（クラウドの gh は REST だけなので PR / issue /
+#     comment はこの形で作る）: コマンド文字列（-f title=… など）と -F key=@file / --input のファイル。
+#     提出先は path の OWNER/NAME
 #
 # パターン:
 #   - 汎用（ここに書く）: 携帯電話番号、token の形（GitHub / AWS / Slack / OpenAI 系 / DeepL）、秘密鍵
@@ -33,6 +36,7 @@
 # 環境変数:
 #   PUBLIC_GUARD_DENYLIST  denylist の場所（既定 ~/ghq/github.com/it-all-playpark/dotfiles-private/public-guard/denylist）
 #   PUBLIC_GUARD_GHQ_ROOT  --repo の checkout を探す ghq root（既定 ~/ghq）
+#   PUBLIC_GUARD_CHECKOUT_ROOT  ghq に無いとき <root>/<NAME> の checkout も探す（クラウドの /home/user/<NAME> の配置用。既定なし）
 
 set -euo pipefail
 
@@ -46,12 +50,18 @@ PUSH_RE='(^|[;&|[:space:]])git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+push([[
 GH_RE='(^|[;&|[:space:]])gh([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+(pr|issue)[[:space:]]+(create|comment|edit)([[:space:];&|]|$)'
 # gh を内部で呼ぶ起票スクリプト。`python3 <path>/create_issue.py …` の形も拾う
 ISSUE_SCRIPT_RE='(^|[;&|[:space:]/])create_issue\.py([[:space:];&|]|$)'
+# gh api で PR / issue / comment に値を送る形。値を送るオプション（-f / -F / --field / --raw-field / --input）があるものだけ
+GH_API_RE='(^|[;&|[:space:]])gh([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+api([[:space:]]|$)'
+GH_API_PATH_RE='(^|[[:space:]"'"'"'/])repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/(pulls|issues)([/?[:space:]"'"'"']|$)'
+GH_API_FIELD_RE='(^|[[:space:]])(-f|-F|--field|--raw-field|--input)([=[:space:]]|$)'
 
 is_push=0
 is_gh=0
 grep -qE "$PUSH_RE" <<<"$CMD" && is_push=1
 grep -qE "$GH_RE" <<<"$CMD" && is_gh=1
 grep -qE "$ISSUE_SCRIPT_RE" <<<"$CMD" && is_gh=1
+is_api=0
+grep -qE "$GH_API_RE" <<<"$CMD" && grep -qE "$GH_API_PATH_RE" <<<"$CMD" && grep -qE "$GH_API_FIELD_RE" <<<"$CMD" && is_api=1 && is_gh=1
 [[ $is_push -eq 1 || $is_gh -eq 1 ]] || exit 0
 
 CWD_ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null || true)
@@ -64,6 +74,9 @@ repo_checkout() {
   [[ $slug =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+){1,2}$ && /$slug/ != */../* && /$slug/ != */./* ]] || return 1
   [[ $slug == */*/* ]] || slug="github.com/$slug"
   dir="${PUBLIC_GUARD_GHQ_ROOT:-$HOME/ghq}/$slug"
+  if [[ ! -d $dir && -n ${PUBLIC_GUARD_CHECKOUT_ROOT:-} ]]; then
+    dir="$PUBLIC_GUARD_CHECKOUT_ROOT/${slug##*/}"
+  fi
   [[ -d $dir ]] || return 1
   printf '%s\n' "$dir"
 }
@@ -81,6 +94,9 @@ if [[ $is_gh -eq 1 ]]; then
   targets=()
   repos=$(grep -oE '(^|[[:space:]])(--repo|-R)(=|[[:space:]]+)[^;&|[:space:]]+' <<<"$CMD" |
     sed -E 's/^[[:space:]]*(--repo|-R)(=|[[:space:]]+)//; s/^["'\'']//; s/["'\'']$//' || true)
+  if [[ $is_api -eq 1 ]]; then
+    repos+=$'\n'$(grep -oE "$GH_API_PATH_RE" <<<"$CMD" | sed -E 's#^.*repos/([^/]+/[^/]+)/.*$#\1#' || true)
+  fi
   while IFS= read -r r; do
     [[ -n $r ]] || continue
     if dir=$(repo_checkout "$r"); then targets+=("$dir"); else targets+=("$CWD_ROOT"); fi
@@ -161,6 +177,13 @@ if [[ $scan_gh -eq 1 ]]; then
   printf '%s\n' "$CMD" >>"$TEXT"
   files=$(grep -oE '(--body-file|-F)(=|[[:space:]]+)[^;&|[:space:]]+' <<<"$CMD" |
     sed -E 's/^(--body-file|-F)(=|[[:space:]]+)//; s/^["'\'']//; s/["'\'']$//' || true)
+  if [[ $is_api -eq 1 ]]; then
+    # gh api の -F key=@file / --field key=@file / --input file
+    files+=$'\n'$(grep -oE '(-F|--field)(=|[[:space:]]+)[^;&|[:space:]=]+=@[^;&|[:space:]]+' <<<"$CMD" |
+      sed -E 's/^.*=@//; s/^["'\'']//; s/["'\'']$//' || true)
+    files+=$'\n'$(grep -oE -- '--input(=|[[:space:]]+)[^;&|[:space:]]+' <<<"$CMD" |
+      sed -E 's/^--input(=|[[:space:]]+)//; s/^["'\'']//; s/["'\'']$//' || true)
+  fi
   while IFS= read -r f; do
     [[ -n $f ]] || continue
     [[ $f == /* ]] || f="$CWD/$f"
