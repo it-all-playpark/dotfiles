@@ -5,12 +5,133 @@ model = "gpt-6.3-astra"
 model_reasoning_effort = "xhigh"
 personality = "pragmatic"
 
-# Reduce approval friction for normal project work while keeping the workspace
-# sandbox enabled. Failures are returned to the agent instead of prompting for
+# Reduce approval friction for normal project work while keeping the sandbox
+# enabled. Failures are returned to the agent instead of prompting for
 # unsandboxed escalation.
 approval_policy = "never"
-sandbox_mode = "workspace-write"
 
-[sandbox_workspace_write]
-# Allow git push / gh / package installs without escalating outside sandbox.
-network_access = true
+# Sandbox: the "dotfiles" permissions profile below (replaces sandbox_mode =
+# "workspace-write"). It mirrors claude-code/settings.json's sandbox:
+# denyRead -> filesystem "deny", denyWrite -> "read", allowedDomains ->
+# network.domains (tests/codex-permissions.test.sh keeps the lists equal).
+default_permissions = "dotfiles"
+
+# The domain allowlist is enforced by Codex's managed network proxy, which only
+# starts behind this feature gate (Experimental as of 2026-12).
+[features.network_proxy]
+enabled = true
+
+[permissions.dotfiles]
+description = "workspace-write with Claude Code's sandbox read/write/network limits"
+extends = ":workspace"
+
+[permissions.dotfiles.filesystem]
+# Credentials. ~/.config/gh stays readable: git / gh in Codex authenticate
+# with it (git.nix credential helper) until Codex goes through agent-vault.
+"~/.ssh" = "deny"
+"~/.aws" = "deny"
+"~/.gnupg" = "deny"
+"~/.agent-vault" = "deny"
+"~/.orbstack" = "deny"
+"/Library/Application Support/ClaudeCode/managed-settings.d" = "deny"
+# Guards and hook entry points: writing these escapes the sandbox or disables
+# the guards, so Codex may read but not change them.
+"~/ghq/github.com/it-all-playpark/dotfiles/claude-code/bin" = "read"
+"~/ghq/github.com/it-all-playpark/dotfiles/claude-code/hooks" = "read"
+"~/ghq/github.com/it-all-playpark/dotfiles/codex" = "read"
+
+[permissions.dotfiles.filesystem.":workspace_roots"]
+# Globs only take "deny", so the per-repo entries are subpaths of the workspace.
+".githooks" = "read"
+".husky" = "read"
+".claude/settings.json" = "read"
+".claude/settings.local.json" = "read"
+".claude/hooks" = "read"
+".claude/skills" = "read"
+# Claude denies .env and .env.* but keeps .env.*.example readable. Codex globs
+# cannot exclude, so the variants are listed instead.
+"**/.env" = "deny"
+"**/.env.{local,dev,development,staging,stg,prod,production,test}" = "deny"
+"**/.env.*.local" = "deny"
+"secrets" = "deny"
+
+[permissions.dotfiles.network]
+enabled = true
+mode = "full"
+allow_local_binding = true
+
+[permissions.dotfiles.network.domains]
+"github.com" = "allow"
+"api.github.com" = "allow"
+"codeload.github.com" = "allow"
+"*.githubusercontent.com" = "allow"
+"productionresultssa0.blob.core.windows.net" = "allow"
+"productionresultssa1.blob.core.windows.net" = "allow"
+"productionresultssa2.blob.core.windows.net" = "allow"
+"productionresultssa3.blob.core.windows.net" = "allow"
+"productionresultssa4.blob.core.windows.net" = "allow"
+"productionresultssa5.blob.core.windows.net" = "allow"
+"productionresultssa6.blob.core.windows.net" = "allow"
+"productionresultssa7.blob.core.windows.net" = "allow"
+"productionresultssa8.blob.core.windows.net" = "allow"
+"productionresultssa9.blob.core.windows.net" = "allow"
+"productionresultssa10.blob.core.windows.net" = "allow"
+"productionresultssa11.blob.core.windows.net" = "allow"
+"productionresultssa12.blob.core.windows.net" = "allow"
+"productionresultssa13.blob.core.windows.net" = "allow"
+"productionresultssa14.blob.core.windows.net" = "allow"
+"productionresultssa15.blob.core.windows.net" = "allow"
+"productionresultssa16.blob.core.windows.net" = "allow"
+"productionresultssa17.blob.core.windows.net" = "allow"
+"productionresultssa18.blob.core.windows.net" = "allow"
+"productionresultssa19.blob.core.windows.net" = "allow"
+"registry.npmjs.org" = "allow"
+"*.npmjs.org" = "allow"
+"cache.nixos.org" = "allow"
+"channels.nixos.org" = "allow"
+"releases.nixos.org" = "allow"
+"tarballs.nixos.org" = "allow"
+"*.cachix.org" = "allow"
+"crates.io" = "allow"
+"index.crates.io" = "allow"
+"static.crates.io" = "allow"
+"pypi.org" = "allow"
+"files.pythonhosted.org" = "allow"
+"nodejs.org" = "allow"
+"auth.docker.io" = "allow"
+"static.rust-lang.org" = "allow"
+"sh.rustup.rs" = "allow"
+"proxy.golang.org" = "allow"
+"sum.golang.org" = "allow"
+"go.dev" = "allow"
+"registry.opentofu.org" = "allow"
+"binaries.prisma.sh" = "allow"
+"cdn.playwright.dev" = "allow"
+"storage.googleapis.com" = "allow"
+"zernio.com" = "allow"
+"*.amazonaws.com" = "allow"
+"*.googleapis.com" = "allow"
+"accounts.google.com" = "allow"
+"trends.google.com" = "allow"
+"suggestqueries.google.com" = "allow"
+"hn.algolia.com" = "allow"
+"b.hatena.ne.jp" = "allow"
+"fonts.gstatic.com" = "allow"
+"qiita.com" = "allow"
+"zenn.dev" = "allow"
+"api.slack.com" = "allow"
+"fonts.googleapis.com" = "allow"
+"console.neon.tech" = "allow"
+"oauth2.neon.tech" = "allow"
+"sales-prod-playpark-llc.aws-ap-northeast-1.turso.io" = "allow"
+"api.biz.moneyforward.com" = "allow"
+"api-accounting.moneyforward.com" = "allow"
+"api.box.moneyforward.com" = "allow"
+"chatgpt.com" = "allow"
+"api.openai.com" = "allow"
+"auth.openai.com" = "allow"
+
+# Socket paths must be absolute: Codex does not expand ~ here and refuses to
+# start the network proxy. The docker sockets of Claude's sandbox are left out.
+[permissions.dotfiles.network.unix_sockets]
+"/nix/var/nix/daemon-socket/socket" = "allow"

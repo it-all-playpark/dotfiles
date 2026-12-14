@@ -31,13 +31,13 @@ On first activation:
 - `trust_level = "trusted"` only marks a project as trusted. It does not disable approvals by itself.
 - Prompt frequency is mainly controlled by:
   - `approval_policy`
-  - `sandbox_mode`
-  - `sandbox_workspace_write.network_access`
+  - the permissions profile (`default_permissions`)
   - `~/.codex/rules/default.rules` entries with `decision = "prompt"`
 - In this dotfiles baseline, these values are set for low-friction project work:
   - `approval_policy = "never"`
-  - `sandbox_mode = "workspace-write"`
-  - `sandbox_workspace_write.network_access = true`
+  - `default_permissions = "dotfiles"`: workspace-write (`extends = ":workspace"`) plus the limits of Claude Code's sandbox. Credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.agent-vault`, `.env` variants) are unreadable, guard and hook paths are read-only, and network goes through Codex's managed proxy with the same domain allowlist as `claude-code/settings.json` (`tests/codex-permissions.test.sh` keeps them equal). `~/.config/gh` stays readable because git / gh in Codex authenticate with it.
+- Filesystem globs only take `"deny"`; use exact paths or `:workspace_roots` subpaths for `"read"` / `"write"`. Unix socket paths must be absolute (`~` stops the network proxy from starting).
+- Check the profile without a model call: `CODEX_HOME=<dir with config.toml> codex sandbox -- <command>`.
 - High-risk commands aligned with `claude-code/settings.json` deny/guard policy are mapped to `decision = "forbidden"` instead of `decision = "prompt"` so they are rejected without asking.
 - Avoid `sandbox_mode = "danger-full-access"` as a shared default. Use it only per-invocation when an external sandbox already exists.
 - Prefix rules are literal prefix matches. `["git", "push"]` does not match `git -C <path> push ...`.
