@@ -7,8 +7,8 @@
 # Codex の通信先の許可リスト（[permissions.dotfiles.network.domains]）は Claude の
 # sandbox.network.allowedDomains と同じ一覧にする。片方だけにホストを足すと、Codex か Claude の
 # どちらかだけで通信が拒否される（または許される）ので、一覧の一致をここで固定する。
-# 読み取り拒否は Claude の sandbox.filesystem.denyRead を写す。~/.config/gh* だけは、Codex の git / gh が
-# その token で認証する（agent-vault を通っていない）ので、意図して外している。
+# 読み取り拒否は Claude の sandbox.filesystem.denyRead を写す（~/.config/gh* も。Codex の git / gh は
+# claude-code/bin/codex が向ける agent-vault で認証する）。
 
 set -euo pipefail
 
@@ -65,17 +65,14 @@ jq -r '.sandbox.filesystem.denyRead[]' "$CLAUDE_SETTINGS" >"$TMPROOT/deny-read"
 missing=()
 while IFS= read -r path; do
   path="${path%/\*\*}"
-  case "$path" in
-  "~/.config/gh" | "~/.config/gh-*") continue ;;
-  esac
   if ! grep -qxF -- "$path" <<<"$codex_denied"; then
     missing+=("$path")
   fi
 done <"$TMPROOT/deny-read"
 if [[ ${#missing[@]} -eq 0 ]]; then
-  pass "filesystem deny covers Claude denyRead (except ~/.config/gh*)"
+  pass "filesystem deny covers Claude denyRead"
 else
-  fail "filesystem deny covers Claude denyRead (except ~/.config/gh*)" "missing: ${missing[*]}"
+  fail "filesystem deny covers Claude denyRead" "missing: ${missing[*]}"
 fi
 
 if grep -qE '^sandbox_mode|^\[sandbox_workspace_write\]' "$CODEX_CONFIG"; then
