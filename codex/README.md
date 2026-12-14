@@ -17,6 +17,7 @@ This directory stores shared Codex configuration managed by dotfiles.
 - Generated file: `~/.codex/config.toml` (rebuilt on each Home Manager activation)
 - Runtime files such as `auth.json`, `history.jsonl`, `sessions/` are not managed here.
 - `~/.codex/hooks.json` is runtime-managed because Codex stores hook trust hashes for it. Dotfiles only ensures referenced scripts under `~/.codex/hooks/` exist.
+- Codex writes hook trust (`/hooks` → trust) as `[hooks.state."<key>"] trusted_hash` into `~/.codex/config.toml`, and skips every untrusted hook without an error. Activation carries those `trusted_hash` lines over into the regenerated file (`lib/carry-hook-trust.sh`), so the guards stay on after `nix run .#update`. `enabled = false` is not carried, so a hook turned off by hand comes back on. A hook whose command changes in `config.base.toml` has to be trusted again in `/hooks`.
 
 ## Migration behavior
 
