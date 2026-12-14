@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PostToolUse hook for Codex: redact secrets from Bash stdout/stderr.
+# PostToolUse hook for Codex: redact secrets from Bash output.
 
 set -euo pipefail
 
@@ -43,31 +43,23 @@ mask_text() {
   '
 }
 
+# Codex の Bash の tool_response は出力全体の文字列（stdout / stderr を分けない。
+# codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs の post_tool_use_response）。
+# Codex の PostToolUse は出力の書き換え（Claude の updatedToolOutput）を受け付けない。代わりに
+# decision:block を返すと、model に渡る結果が reason の文字列に置き換わる
+# （codex-rs/core/src/tools/registry.rs）。マスクした出力を reason に入れて、元の出力を model に見せない。
+# この結果は model からは tool の失敗に見えるので、先頭でマスク済みの出力だと伝える。
 if [[ $TOOL_NAME == Bash ]]; then
-  STDOUT=$(printf '%s' "$INPUT" | jq -r '.tool_response.stdout // .response.stdout // ""' 2>/dev/null || true)
-  STDERR=$(printf '%s' "$INPUT" | jq -r '.tool_response.stderr // .response.stderr // ""' 2>/dev/null || true)
+  OUTPUT=$(printf '%s' "$INPUT" | jq -r '.tool_response | strings' 2>/dev/null || true)
+  [[ -n $OUTPUT ]] || exit 0
 
-  if [[ -z $STDOUT && -z $STDERR ]]; then
-    exit 0
-  fi
+  MASKED=$(printf '%s' "$OUTPUT" | mask_text)
+  [[ $MASKED != "$OUTPUT" ]] || exit 0
 
-  MASKED_STDOUT=$(printf '%s' "$STDOUT" | mask_text)
-  MASKED_STDERR=$(printf '%s' "$STDERR" | mask_text)
-
-  if [[ $MASKED_STDOUT == "$STDOUT" && $MASKED_STDERR == "$STDERR" ]]; then
-    exit 0
-  fi
-
-  printf '%s' "$INPUT" | jq \
-    --arg stdout "$MASKED_STDOUT" \
-    --arg stderr "$MASKED_STDERR" '
-      {
-        hookSpecificOutput: {
-          hookEventName: "PostToolUse",
-          updatedToolOutput: ((.tool_response // .response // {}) + {stdout: $stdout, stderr: $stderr})
-        }
-      }
-    '
+  jq -n --arg masked "$MASKED" '{
+    decision: "block",
+    reason: ("[secret-mask] コマンドは実行された。出力に秘密情報らしき文字列があったので [REDACTED:*] に置き換えた出力だけを渡す。置き換えた値を推測・復元・転記しない。\n\n" + $masked)
+  }'
   exit 0
 fi
 

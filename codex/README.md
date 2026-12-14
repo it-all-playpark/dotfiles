@@ -6,6 +6,7 @@ This directory stores shared Codex configuration managed by dotfiles.
 
 - `config.base.toml`: shared defaults merged into `~/.codex/config.toml`
 - `config.local.toml.template`: template for local-only overrides/secrets
+- `AGENTS.md`: global instructions symlinked to `~/.codex/AGENTS.md` (Codex has no `@file` import, so the rules are written inline)
 - `policy/`: static assets synced as symlinks (a `prompts/` directory, if added, is synced the same way)
 - `hooks/`: Codex hook scripts synced as symlinks for existing `~/.codex/hooks.json`
 - `rules/default.rules`: baseline template copied once to `~/.codex/rules/default.rules`
@@ -45,5 +46,11 @@ On first activation:
 ## Hook troubleshooting
 
 Codex reports PreToolUse/PostToolUse failures when `~/.codex/hooks.json` references scripts that do not exist under `~/.codex/hooks/`. Home Manager activation now symlinks the supported hook scripts from `codex/hooks/` without replacing `hooks.json`, so existing trusted hashes remain valid.
+
+Codex hook outputs differ from Claude Code:
+
+- PreToolUse accepts `permissionDecision: "deny"` (with a non-empty reason) but treats `"ask"` as unsupported and lets the command run. Guards therefore deny and leave the command to a human.
+- PostToolUse cannot rewrite shell output (`updatedToolOutput` is rejected). `decision: "block"` replaces the result the model sees with `reason`, so `posttool-secret-mask.sh` puts the redacted output there.
+- The Bash `tool_response` is the whole output as one string, not `{stdout, stderr}`.
 
 Some lifecycle hooks are intentionally no-op placeholders until Codex-specific behavior is defined. They exist to keep stale runtime hook references from failing.
