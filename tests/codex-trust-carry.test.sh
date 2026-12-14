@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Tests for codex/lib/carry-hook-trust.sh and its wiring in the Codex activation:
-# the [hooks.state] trust records Codex writes into ~/.codex/config.toml must
-# survive the config.toml regeneration, or every guard hook is skipped as untrusted.
+# Tests for codex/lib/carry-codex-trust.sh and its wiring in the Codex activation:
+# the trust records Codex writes into ~/.codex/config.toml ([hooks.state] and
+# [projects] trust_level) must survive the config.toml regeneration, or every
+# guard hook is skipped as untrusted and the folder trust question comes back.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$REPO_ROOT/codex/lib/carry-hook-trust.sh"
+SCRIPT="$REPO_ROOT/codex/lib/carry-codex-trust.sh"
 NIX_FILE="$REPO_ROOT/home-manager/home/default.nix"
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/codex-hook-trust-test.XXXXXX")"
 trap 'rm -rf "$TMPROOT"' EXIT
@@ -49,6 +50,9 @@ TOML
 cat >"$local_cfg" <<'TOML'
 [hooks.state."/Users/x/.codex/hooks.json:pre_tool_use:0:0"]
 trusted_hash = "sha256:local"
+
+[projects."/Users/x/local-repo"]
+trust_level = "trusted"
 TOML
 
 # Shape of a config.toml after trusting hooks in Codex /hooks.
@@ -72,7 +76,14 @@ enabled = false
 [hooks.state."/Users/x/.codex/hooks.json:pre_tool_use:0:0"]
 trusted_hash = "sha256:dup"
 
-[projects."/Users/x/repo"]
+[projects."/Users/x/repo.v2"]
+trust_level = "trusted"
+model = "other"
+
+[projects."/Users/x/local-repo"]
+trust_level = "untrusted"
+
+[profiles.fast]
 trust_level = "trusted"
 TOML
 
@@ -85,7 +96,10 @@ check "carries an indented hash" "$(has "$out" 'trusted_hash = "sha256:bbb"')" "
 check "drops enabled = false" "$(lacks "$out" 'enabled')" "$out"
 check "drops a table with no hash" "$(lacks "$out" 'pre_tool_use:0:2')" "$out"
 check "skips a table config.local.toml already declares" "$(lacks "$out" 'sha256:dup')" "$out"
-check "leaves other tables alone" "$(lacks "$out" 'projects')" "$out"
+check "carries folder trust" "$(has "$out" '[projects."/Users/x/repo.v2"]')" "$out"
+check "carries only trust_level of a project" "$(lacks "$out" 'model')" "$out"
+check "skips a project config.local.toml already declares" "$(lacks "$out" 'untrusted')" "$out"
+check "leaves other tables alone" "$(lacks "$out" 'profiles')" "$out"
 
 missing_out="$(bash "$SCRIPT" "$TMPROOT/nope.toml" "$base" "$local_cfg")"
 check "no old config prints nothing" "$([[ -z $missing_out ]] && echo 1 || echo 0)" "$missing_out"
@@ -109,6 +123,8 @@ regen "$old" "$TMPROOT/gen1.toml"
 regen "$TMPROOT/gen1.toml" "$TMPROOT/gen2.toml"
 count="$(grep -c 'sha256:aaa' "$TMPROOT/gen2.toml" || true)"
 check "second regeneration keeps one copy" "$([[ $count == 1 ]] && echo 1 || echo 0)" "count=$count"
+pcount="$(grep -cF '[projects."/Users/x/repo.v2"]' "$TMPROOT/gen2.toml" || true)"
+check "second regeneration keeps one folder trust" "$([[ $pcount == 1 ]] && echo 1 || echo 0)" "count=$pcount"
 
 if command -v python3 >/dev/null && python3 -c 'import tomllib' 2>/dev/null; then
   if python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$TMPROOT/gen2.toml"; then
@@ -122,7 +138,7 @@ fi
 
 # Wiring: activation appends the carried block before replacing config.toml.
 # shellcheck disable=SC2016 # the patterns match literal $VARS in the nix file
-call_line="$(grep -n 'carry-hook-trust.sh" "$CODEX_DIR/config.toml"' "$NIX_FILE" | head -1 | cut -d: -f1 || true)"
+call_line="$(grep -n 'carry-codex-trust.sh" "$CODEX_DIR/config.toml"' "$NIX_FILE" | head -1 | cut -d: -f1 || true)"
 # shellcheck disable=SC2016
 mv_line="$(grep -n 'mv "$tmp_config" "$CODEX_DIR/config.toml"' "$NIX_FILE" | head -1 | cut -d: -f1 || true)"
 check "activation carries hook trust before replacing config.toml" \
