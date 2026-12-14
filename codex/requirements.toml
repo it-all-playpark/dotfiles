@@ -1,0 +1,65 @@
+# Codex guard hooks, kept as admin-enforced requirements.
+#
+# macOS: nix-darwin links this file to /etc/codex/requirements.toml
+# (darwin/codex.nix). Codex treats hooks from there as managed: they run
+# without the /hooks trust step, a hook turned off in /hooks still runs, and
+# rebuilding ~/.codex/config.toml cannot drop them.
+# Other platforms (home-manager only, no root): activation appends this file
+# to ~/.codex/config.toml, where the hooks need the one-time /hooks trust.
+# So this file holds only [hooks] tables: anything else would also land in
+# the user's config.toml.
+#
+# Commands run through the shell, so $HOME is the user running Codex.
+
+# PreToolUse accepts only "deny" in Codex. onFailure = "block" keeps a guard
+# that crashes or times out from letting the command through.
+[[hooks.PreToolUse]]
+matcher = "Bash"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/pretool-bash-credential-guard.sh"'
+timeout = 5
+onFailure = "block"
+statusMessage = "prod credential 検知中..."
+
+# Claude Code's PreToolUse guards, run through claude-hook-adapter.sh: it
+# turns the guards' "ask" into "deny" and drops "allow".
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/allow-feature-push.sh"'
+timeout = 10
+onFailure = "block"
+statusMessage = "保護ブランチへの push を確認中..."
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/pretool-gh-pr-self-approve-guard.sh"'
+timeout = 10
+onFailure = "block"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/pretool-public-repo-guard.sh"'
+timeout = 30
+onFailure = "block"
+statusMessage = "public repo に出す内容を確認中..."
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/pretool-npx-guard.sh"'
+timeout = 10
+onFailure = "block"
+
+# Replaces a tool output that holds a secret with the masked text
+# (decision "block" + reason). Left on the default onFailure (continue): the
+# matcher covers every tool, and "block" would hide all output whenever the
+# mask itself breaks.
+[[hooks.PostToolUse]]
+matcher = ""
+
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/posttool-secret-mask.sh"'
+timeout = 5
+statusMessage = "出力内の秘匿情報マスク中..."
