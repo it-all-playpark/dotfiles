@@ -47,6 +47,8 @@ in
       "box-tools"
       "chatgpt"
       "claude"
+      # Claude Duet (macOS Tahoe 以降・Apple Silicon のみ)
+      "claude-duet"
       "deepl"
       "font-hack-nerd-font"
       "google-chrome"
