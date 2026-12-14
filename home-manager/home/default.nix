@@ -424,6 +424,19 @@ in
           echo "# ---- Local overrides ----"
           cat "$CODEX_DIR/config.local.toml"
         fi
+        # /hooks で信頼した記録を引き継ぐ。消すと Codex は信頼の無い hook を黙って飛ばし、
+        # guard が update のたびに止まる（理由は carry-hook-trust.sh の冒頭）
+        if [ -f "$DOTFILES_CODEX/lib/carry-hook-trust.sh" ]; then
+          carried="$(bash "$DOTFILES_CODEX/lib/carry-hook-trust.sh" "$CODEX_DIR/config.toml" "$CODEX_DIR/config.base.toml" "$CODEX_DIR/config.local.toml")" || {
+            carried=""
+            echo "Warning: could not carry Codex hook trust over; re-trust the hooks in Codex /hooks." >&2
+          }
+          if [ -n "$carried" ]; then
+            echo ""
+            echo "# ---- Hook trust written by Codex (/hooks), carried over by activation ----"
+            printf '%s\n' "$carried"
+          fi
+        fi
       } > "$tmp_config"
 
       mv "$tmp_config" "$CODEX_DIR/config.toml"
