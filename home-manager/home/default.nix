@@ -304,12 +304,12 @@ in
       fi
       mkdir -p "$rules_dir"
 
-      rules_target="$rules_dir/default.rules"
-      if [ -L "$rules_target" ]; then
-        rm "$rules_target"
-      fi
-      if [ ! -f "$rules_target" ] && [ -f "$DOTFILES_CODEX/rules/default.rules" ]; then
-        cp "$DOTFILES_CODEX/rules/default.rules" "$rules_target"
+      # dotfiles.rules（共有の禁止ルール）は毎回コピーで上書きする。Codex は rules/ の通常ファイルの
+      # *.rules だけを読み、symlink は読まない。Codex が承認を追記する default.rules はローカルのまま触らない
+      if [ -f "$DOTFILES_CODEX/rules/dotfiles.rules" ]; then
+        rm -f "$rules_dir/dotfiles.rules"
+        cp "$DOTFILES_CODEX/rules/dotfiles.rules" "$rules_dir/dotfiles.rules"
+        chmod 644 "$rules_dir/dotfiles.rules"
       fi
 
       # hooks.json は Codex runtime が trust state を持つためここでは上書きしない。

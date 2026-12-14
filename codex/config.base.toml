@@ -135,3 +135,37 @@ allow_local_binding = true
 # start the network proxy. The docker sockets of Claude's sandbox are left out.
 [permissions.dotfiles.network.unix_sockets]
 "/nix/var/nix/daemon-socket/socket" = "allow"
+
+# Claude Code's PreToolUse guards, run through claude-hook-adapter.sh: Codex
+# accepts only "deny" from PreToolUse, so the adapter turns the guards' "ask"
+# into "deny" and drops "allow". onFailure = "block" keeps a crashed or timed
+# out guard from letting the command through. Codex asks once to trust these
+# hooks (and again whenever this table changes).
+[[hooks.PreToolUse]]
+matcher = "Bash"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/allow-feature-push.sh"'
+timeout = 10
+onFailure = "block"
+statusMessage = "保護ブランチへの push を確認中..."
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/pretool-gh-pr-self-approve-guard.sh"'
+timeout = 10
+onFailure = "block"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/pretool-public-repo-guard.sh"'
+timeout = 30
+onFailure = "block"
+statusMessage = "public repo に出す内容を確認中..."
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bash "$HOME/.codex/hooks/claude-hook-adapter.sh" "$HOME/.claude/hooks/pretool-npx-guard.sh"'
+timeout = 10
+onFailure = "block"

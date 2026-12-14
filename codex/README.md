@@ -8,8 +8,8 @@ This directory stores shared Codex configuration managed by dotfiles.
 - `config.local.toml.template`: template for local-only overrides/secrets
 - `AGENTS.md`: global instructions symlinked to `~/.codex/AGENTS.md` (Codex has no `@file` import, so the rules are written inline)
 - `policy/`: static assets synced as symlinks (a `prompts/` directory, if added, is synced the same way)
-- `hooks/`: Codex hook scripts synced as symlinks for existing `~/.codex/hooks.json`
-- `rules/default.rules`: baseline template copied once to `~/.codex/rules/default.rules`
+- `hooks/`: Codex hook scripts synced as symlinks for existing `~/.codex/hooks.json`, plus `claude-hook-adapter.sh`, which runs Claude Code's PreToolUse guards from `config.base.toml`'s `[hooks]`
+- `rules/dotfiles.rules`: shared forbidden rules, copied to `~/.codex/rules/dotfiles.rules` on every activation (Codex loads regular `*.rules` files there and skips symlinks)
 
 ## Runtime and secret separation
 
@@ -41,7 +41,8 @@ On first activation:
 - High-risk commands aligned with `claude-code/settings.json` deny/guard policy are mapped to `decision = "forbidden"` instead of `decision = "prompt"` so they are rejected without asking.
 - Avoid `sandbox_mode = "danger-full-access"` as a shared default. Use it only per-invocation when an external sandbox already exists.
 - Prefix rules are literal prefix matches. `["git", "push"]` does not match `git -C <path> push ...`.
-- `~/.codex/rules/default.rules` is local-only and copied only once. If you already have a local rules file, updates in `dotfiles/codex/rules/default.rules` will not overwrite it automatically.
+- `~/.codex/rules/default.rules` is local-only (Codex appends approvals there). The shared rules live in `dotfiles.rules`, which activation overwrites each time.
+- Prefix rules only match commands Codex can parse out of the shell script; scripts with `$()`, redirects or subshells are matched as a whole and slip past them. The PreToolUse guards cover that case.
 
 ## Hook troubleshooting
 

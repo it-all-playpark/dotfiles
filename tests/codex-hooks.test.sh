@@ -43,6 +43,7 @@ for hook in \
   pre-compact-dump.sh \
   session-start-replay.sh \
   stop-unfinished-guard.sh \
+  claude-hook-adapter.sh \
   memory-monitor.py; do
   if [[ -x "$HOOK_DIR/$hook" ]]; then
     pass "$hook is executable"
@@ -57,7 +58,8 @@ run_test "shell syntax" bash -n \
   "$HOOK_DIR/permission-journal.sh" \
   "$HOOK_DIR/pre-compact-dump.sh" \
   "$HOOK_DIR/session-start-replay.sh" \
-  "$HOOK_DIR/stop-unfinished-guard.sh"
+  "$HOOK_DIR/stop-unfinished-guard.sh" \
+  "$HOOK_DIR/claude-hook-adapter.sh"
 
 if rg -q 'claude-code|\.claude|CLAUDE_' "$HOOK_DIR"; then
   fail "Codex hooks do not reference Claude runtime paths" "unexpected Claude reference under $HOOK_DIR"
@@ -136,6 +138,94 @@ if grep -q '^@' "$REPO_ROOT/codex/AGENTS.md"; then
   fail "codex AGENTS.md has no @import lines" "Codex does not expand @file; write the rules inline"
 else
   pass "codex AGENTS.md has no @import lines"
+fi
+
+# claude-hook-adapter.sh: Claude の guard の判定を Codex が受け付ける形（deny だけ）に変える
+GUARDS="$TMPROOT/guards"
+mkdir -p "$GUARDS" "$TMPROOT/work"
+printf '%s\n' 'echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no\"}}"' >"$GUARDS/deny.sh"
+printf '%s\n' 'echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"confirm\"}}"' >"$GUARDS/ask.sh"
+printf '%s\n' 'echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\"}}"' >"$GUARDS/allow.sh"
+printf '%s\n' 'echo blocked >&2; exit 2' >"$GUARDS/exit2.sh"
+printf '%s\n' 'echo not-json' >"$GUARDS/garbage.sh"
+printf '%s\n' 'pwd >"$PWD_OUT"' >"$GUARDS/pwd.sh"
+adapter() {
+  jq -n --arg cwd "$TMPROOT/work" '{tool_name:"Bash", cwd:$cwd, tool_input:{command:"git push"}}' |
+    "$HOOK_DIR/claude-hook-adapter.sh" "$1"
+}
+adapter_decision() { adapter "$1" | jq -r '.hookSpecificOutput.permissionDecision // empty'; }
+for case_ in "deny.sh deny" "ask.sh deny" "exit2.sh deny" "garbage.sh deny" "missing.sh deny" "allow.sh "; do
+  guard="${case_%% *}"
+  want="${case_#* }"
+  got="$(adapter_decision "$GUARDS/$guard")"
+  if [[ $got == "$want" ]]; then
+    pass "claude-hook-adapter: $guard -> ${want:-pass}"
+  else
+    fail "claude-hook-adapter: $guard -> ${want:-pass}" "got: ${got:-pass}"
+  fi
+done
+if adapter "$GUARDS/ask.sh" | jq -e '.hookSpecificOutput.permissionDecisionReason | startswith("confirm")' >/dev/null; then
+  pass "claude-hook-adapter keeps the guard's reason"
+else
+  fail "claude-hook-adapter keeps the guard's reason" "$(adapter "$GUARDS/ask.sh")"
+fi
+PWD_OUT="$TMPROOT/pwd.out" adapter "$GUARDS/pwd.sh" >/dev/null
+if [[ $(cat "$TMPROOT/pwd.out") == "$(cd "$TMPROOT/work" && pwd -P)" || $(cat "$TMPROOT/pwd.out") == "$TMPROOT/work" ]]; then
+  pass "claude-hook-adapter runs the guard in the payload cwd"
+else
+  fail "claude-hook-adapter runs the guard in the payload cwd" "pwd: $(cat "$TMPROOT/pwd.out")"
+fi
+# 実物の Claude の guard（self-approve）を通しても deny になる
+real_out="$(jq -n --arg cwd "$TMPROOT/work" '{tool_name:"Bash", cwd:$cwd, tool_input:{command:"gh pr review 1 --approve"}}' |
+  "$HOOK_DIR/claude-hook-adapter.sh" "$REPO_ROOT/claude-code/hooks/pretool-gh-pr-self-approve-guard.sh")"
+if [[ $(printf '%s' "$real_out" | jq -r '.hookSpecificOutput.permissionDecision // empty') == deny ]]; then
+  pass "claude-hook-adapter denies gh pr review --approve via the Claude guard"
+else
+  fail "claude-hook-adapter denies gh pr review --approve via the Claude guard" "output: $real_out"
+fi
+
+# config.base.toml の [hooks] が、実在する Claude の guard を adapter 経由・fail-closed で呼ぶ
+CODEX_CONFIG="$REPO_ROOT/codex/config.base.toml"
+for guard in allow-feature-push.sh pretool-gh-pr-self-approve-guard.sh pretool-public-repo-guard.sh pretool-npx-guard.sh; do
+  if [[ -f "$REPO_ROOT/claude-code/hooks/$guard" ]] &&
+    grep -qF "claude-hook-adapter.sh\" \"\$HOME/.claude/hooks/$guard\"" "$CODEX_CONFIG"; then
+    pass "codex config runs $guard via the adapter"
+  else
+    fail "codex config runs $guard via the adapter" "missing hook entry or guard file"
+  fi
+done
+adapter_entries=$(grep -c '^command = .*claude-hook-adapter.sh' "$CODEX_CONFIG")
+block_entries=$(grep -c '^onFailure = "block"' "$CODEX_CONFIG")
+if [[ $adapter_entries -gt 0 && $adapter_entries -eq $block_entries ]]; then
+  pass "adapter hooks are fail-closed (onFailure = block)"
+else
+  fail "adapter hooks are fail-closed (onFailure = block)" "adapter=$adapter_entries block=$block_entries"
+fi
+
+# dotfiles.rules が Claude の permissions.deny の Bash 規則を写している（glob が途中にある規則は prefix で書けないので除く）
+RULES="$REPO_ROOT/codex/rules/dotfiles.rules"
+jq -r '.permissions.deny[] | select(startswith("Bash("))' "$REPO_ROOT/claude-code/settings.json" >"$TMPROOT/claude-bash-deny"
+missing_rules=()
+while IFS= read -r entry; do
+  cmd="${entry#Bash(}"
+  cmd="${cmd%)}"
+  cmd="${cmd% \*}"
+  [[ $cmd == *'*'* ]] && continue
+  read -r -a toks <<<"$cmd"
+  found=0
+  for ((n = ${#toks[@]}; n >= 1; n--)); do
+    pattern=$(printf '"%s", ' "${toks[@]:0:n}")
+    if grep -qF "prefix_rule(pattern=[${pattern%, }], decision=\"forbidden\")" "$RULES"; then
+      found=1
+      break
+    fi
+  done
+  [[ $found -eq 1 ]] || missing_rules+=("$entry")
+done <"$TMPROOT/claude-bash-deny"
+if [[ ${#missing_rules[@]} -eq 0 ]]; then
+  pass "dotfiles.rules forbids every Claude Bash deny entry"
+else
+  fail "dotfiles.rules forbids every Claude Bash deny entry" "missing: ${missing_rules[*]}"
 fi
 
 CODEX_HOME="$TMPROOT/codex" "$HOOK_DIR/permission-journal.sh" <<'JSON'
