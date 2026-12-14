@@ -53,9 +53,11 @@ if [[ -n $codex_domains && $codex_domains == "$claude_domains" ]]; then
   pass "network domains match Claude allowedDomains"
 else
   fail "network domains match Claude allowedDomains" \
-    "$(printf '%s\n' "$claude_domains" >"$TMPROOT/claude"
-    printf '%s\n' "$codex_domains" >"$TMPROOT/codex"
-    diff "$TMPROOT/claude" "$TMPROOT/codex" || true)"
+    "$(
+      printf '%s\n' "$claude_domains" >"$TMPROOT/claude"
+      printf '%s\n' "$codex_domains" >"$TMPROOT/codex"
+      diff "$TMPROOT/claude" "$TMPROOT/codex" || true
+    )"
 fi
 
 codex_denied="$(table_keys permissions.dotfiles.filesystem deny | sort)"
