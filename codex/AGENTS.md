@@ -9,6 +9,7 @@ hook・rules・sandbox が強制していることは書かない（ここに書
 ## 公開と秘密
 - dotfiles など `.public-repo` がある repo は public。push した branch・commit message・PR / issue の本文はその時点で公開される。個人情報（電話番号・住所・他人の名前・予約 URL）、取引先の組織名・アカウント名、secret を書かない。必要なものは private repo（dotfiles-private）に置き、public 側には `*.example` と placeholder（`acme-corp` 等）だけを置く
 - `~/.ssh`・`~/.aws`・`~/.gnupg`・`~/.config/gh*`・`~/.agent-vault`・`.env` / `.env.*`（`.env.*.example` を除く）は読まない。token や鍵を出力・ファイル・PR に書き写さない
+- `gh` と `git` はそのまま実行する。GitHub の認証は sandbox の外（agent-vault）で付くので、`GH_CONFIG_DIR`・`GH_TOKEN`・`GIT_CONFIG_*` を自分で付けたり外したりしない
 - 本番の資格情報（`PROD_*` 等の環境変数、`.env.production`、prod の AWS profile）を使うコマンドは実行しない。必要なら人間に頼む
 
 ## Git
