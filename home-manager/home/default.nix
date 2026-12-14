@@ -335,6 +335,12 @@ in
         done
       fi
 
+      # guard hook は codex/requirements.toml が持つ（macOS は /etc/codex/requirements.toml、ほかは下で config.toml に足す）。
+      # hooks.json に残っている同じ hook を外し、二重に動かさない（他の tool が足した hook は残す）
+      if [ -f "$DOTFILES_CODEX/lib/strip-managed-hooks.sh" ]; then
+        bash "$DOTFILES_CODEX/lib/strip-managed-hooks.sh" "$CODEX_DIR/hooks.json" ||
+          echo "Warning: could not remove the guard hooks from $CODEX_DIR/hooks.json; they run twice until removed." >&2
+      fi
       # base config をシンボリックリンクで同期
       if [ -f "$CODEX_DIR/config.base.toml" ] && [ ! -L "$CODEX_DIR/config.base.toml" ]; then
         rm "$CODEX_DIR/config.base.toml"
@@ -424,6 +430,15 @@ in
           echo "# ---- Local overrides ----"
           cat "$CODEX_DIR/config.local.toml"
         fi
+        ${lib.optionalString (!pkgs.stdenv.isDarwin) ''
+          # root で /etc/codex/requirements.toml を置けない環境では、guard hook を user の config に入れる
+          # （/hooks での信頼が要る）。macOS は darwin/codex.nix が managed で置く
+          if [ -f "$DOTFILES_CODEX/requirements.toml" ]; then
+            echo ""
+            echo "# ---- Guard hooks from dotfiles codex/requirements.toml ----"
+            cat "$DOTFILES_CODEX/requirements.toml"
+          fi
+        ''}
         # /hooks の hook の信頼とフォルダの信頼を引き継ぐ。消すと Codex は信頼の無い hook を
         # 黙って飛ばし、guard が update のたびに止まる（理由は carry-codex-trust.sh の冒頭）
         if [ -f "$DOTFILES_CODEX/lib/carry-codex-trust.sh" ]; then

@@ -184,23 +184,85 @@ else
   fail "claude-hook-adapter denies gh pr review --approve via the Claude guard" "output: $real_out"
 fi
 
-# config.base.toml の [hooks] が、実在する Claude の guard を adapter 経由・fail-closed で呼ぶ
-CODEX_CONFIG="$REPO_ROOT/codex/config.base.toml"
+# codex/requirements.toml の guard hook: 実在する Claude の guard を adapter 経由で呼び、PreToolUse は fail-closed
+REQS="$REPO_ROOT/codex/requirements.toml"
 for guard in allow-feature-push.sh pretool-gh-pr-self-approve-guard.sh pretool-public-repo-guard.sh pretool-npx-guard.sh; do
   if [[ -f "$REPO_ROOT/claude-code/hooks/$guard" ]] &&
-    grep -qF "claude-hook-adapter.sh\" \"\$HOME/.claude/hooks/$guard\"" "$CODEX_CONFIG"; then
-    pass "codex config runs $guard via the adapter"
+    grep -qF "claude-hook-adapter.sh\" \"\$HOME/.claude/hooks/$guard\"" "$REQS"; then
+    pass "requirements.toml runs $guard via the adapter"
   else
-    fail "codex config runs $guard via the adapter" "missing hook entry or guard file"
+    fail "requirements.toml runs $guard via the adapter" "missing hook entry or guard file"
   fi
 done
-adapter_entries=$(grep -c '^command = .*claude-hook-adapter.sh' "$CODEX_CONFIG")
-block_entries=$(grep -c '^onFailure = "block"' "$CODEX_CONFIG")
-if [[ $adapter_entries -gt 0 && $adapter_entries -eq $block_entries ]]; then
-  pass "adapter hooks are fail-closed (onFailure = block)"
+for script in pretool-bash-credential-guard.sh posttool-secret-mask.sh; do
+  if [[ -f "$HOOK_DIR/$script" ]] && grep -qF "\$HOME/.codex/hooks/$script" "$REQS"; then
+    pass "requirements.toml runs $script"
+  else
+    fail "requirements.toml runs $script" "missing hook entry or script"
+  fi
+done
+pre_entries=$(awk '/^\[\[hooks\.PostToolUse\]\]/{exit} /^command = /{n++} END{print n+0}' "$REQS")
+pre_blocks=$(awk '/^\[\[hooks\.PostToolUse\]\]/{exit} /^onFailure = "block"/{n++} END{print n+0}' "$REQS")
+if [[ $pre_entries -gt 0 && $pre_entries -eq $pre_blocks ]]; then
+  pass "PreToolUse guard hooks are fail-closed (onFailure = block)"
 else
-  fail "adapter hooks are fail-closed (onFailure = block)" "adapter=$adapter_entries block=$block_entries"
+  fail "PreToolUse guard hooks are fail-closed (onFailure = block)" "commands=$pre_entries block=$pre_blocks"
 fi
+# activation が Linux で config.toml に足すので、requirements.toml は [hooks] の table しか持たない
+if grep -E '^\[' "$REQS" | grep -vqE '^\[\[?hooks\.'; then
+  fail "requirements.toml holds only [hooks] tables" "$(grep -E '^\[' "$REQS" | grep -vE '^\[\[?hooks\.')"
+else
+  pass "requirements.toml holds only [hooks] tables"
+fi
+if grep -qE '^\[\[?hooks' "$REPO_ROOT/codex/config.base.toml"; then
+  fail "config.base.toml has no [hooks]" "guard hooks belong in codex/requirements.toml"
+else
+  pass "config.base.toml has no [hooks]"
+fi
+# shellcheck disable=SC2016
+if grep -qF 'environment.etc."codex/requirements.toml".source = ../codex/requirements.toml;' "$REPO_ROOT/darwin/codex.nix" &&
+  grep -qF './codex.nix' "$REPO_ROOT/darwin/default.nix"; then
+  pass "nix-darwin links codex/requirements.toml to /etc/codex"
+else
+  fail "nix-darwin links codex/requirements.toml to /etc/codex" "check darwin/codex.nix and its import"
+fi
+
+# strip-managed-hooks.sh: hooks.json から requirements.toml と同じ hook だけを外す
+STRIP="$REPO_ROOT/codex/lib/strip-managed-hooks.sh"
+cat >"$TMPROOT/hooks.json" <<'JSON'
+{"hooks":{
+  "PreToolUse":[
+    {"matcher":"Skill","hooks":[{"type":"command","command":"bash journal.sh track-skill"}]},
+    {"matcher":"Bash","hooks":[{"type":"command","command":"bash '/Users/x/.codex/hooks/pretool-bash-credential-guard.sh'"}]}
+  ],
+  "PostToolUse":[
+    {"matcher":"","hooks":[
+      {"type":"command","command":"bash '/Users/x/.codex/hooks/posttool-secret-mask.sh'"},
+      {"type":"command","command":"python3 '/Users/x/.codex/hooks/memory-monitor.py'"}
+    ]}
+  ],
+  "Stop":[{"hooks":[{"type":"command","command":"other-tool codex-hook"}]}]
+}}
+JSON
+bash "$STRIP" "$TMPROOT/hooks.json" >/dev/null
+if ! grep -qE 'credential-guard|secret-mask' "$TMPROOT/hooks.json" &&
+  [[ "$(jq '[.hooks[][].hooks[]] | length' "$TMPROOT/hooks.json")" == 3 ]] &&
+  [[ "$(jq '.hooks.PreToolUse | length' "$TMPROOT/hooks.json")" == 1 ]]; then
+  pass "strip-managed-hooks removes only the guard hooks and their empty groups"
+else
+  fail "strip-managed-hooks removes only the guard hooks and their empty groups" "$(cat "$TMPROOT/hooks.json")"
+fi
+backups=$(find "$TMPROOT" -maxdepth 1 -name 'hooks.json.backup.*' | wc -l | tr -d ' ')
+before="$(cat "$TMPROOT/hooks.json")"
+bash "$STRIP" "$TMPROOT/hooks.json" >/dev/null
+backups2=$(find "$TMPROOT" -maxdepth 1 -name 'hooks.json.backup.*' | wc -l | tr -d ' ')
+if [[ $backups == 1 && $backups2 == 1 && "$(cat "$TMPROOT/hooks.json")" == "$before" ]]; then
+  pass "strip-managed-hooks backs up once and leaves a clean file alone"
+else
+  fail "strip-managed-hooks backs up once and leaves a clean file alone" "backups=$backups,$backups2"
+fi
+bash "$STRIP" "$TMPROOT/missing.json"
+pass "strip-managed-hooks ignores a missing hooks.json"
 
 # dotfiles.rules が Claude の permissions.deny の Bash 規則を写している（glob が途中にある規則は prefix で書けないので除く）
 RULES="$REPO_ROOT/codex/rules/dotfiles.rules"

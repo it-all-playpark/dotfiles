@@ -8,7 +8,8 @@ This directory stores shared Codex configuration managed by dotfiles.
 - `config.local.toml.template`: template for local-only overrides/secrets
 - `AGENTS.md`: global instructions symlinked to `~/.codex/AGENTS.md` (Codex has no `@file` import, so the rules are written inline)
 - `policy/`: static assets synced as symlinks (a `prompts/` directory, if added, is synced the same way)
-- `hooks/`: Codex hook scripts synced as symlinks for existing `~/.codex/hooks.json`, plus `claude-hook-adapter.sh`, which runs Claude Code's PreToolUse guards from `config.base.toml`'s `[hooks]`
+- `hooks/`: Codex hook scripts synced as symlinks into `~/.codex/hooks/`, including `claude-hook-adapter.sh`, which runs Claude Code's PreToolUse guards
+- `requirements.toml`: the guard hooks (credential guard, secret mask, Claude's guards through the adapter). On macOS nix-darwin links it to `/etc/codex/requirements.toml` (`darwin/codex.nix`), so Codex runs them as managed hooks: no `/hooks` trust step, and turning one off in `/hooks` does not stop it. Elsewhere activation appends it to `~/.codex/config.toml`. It holds only `[hooks]` tables for that reason. Activation also removes the same hooks from `~/.codex/hooks.json` (`lib/strip-managed-hooks.sh`) so they do not run twice
 - `rules/dotfiles.rules`: shared forbidden rules, copied to `~/.codex/rules/dotfiles.rules` on every activation (Codex loads regular `*.rules` files there and skips symlinks)
 
 ## Runtime and secret separation
@@ -16,8 +17,8 @@ This directory stores shared Codex configuration managed by dotfiles.
 - Local-only files: `~/.codex/config.local.toml`, `~/.codex/rules/default.rules`
 - Generated file: `~/.codex/config.toml` (rebuilt on each Home Manager activation)
 - Runtime files such as `auth.json`, `history.jsonl`, `sessions/` are not managed here.
-- `~/.codex/hooks.json` is runtime-managed because Codex stores hook trust hashes for it. Dotfiles only ensures referenced scripts under `~/.codex/hooks/` exist.
-- Codex writes hook trust (`/hooks` → trust) as `[hooks.state."<key>"] trusted_hash` into `~/.codex/config.toml`, and skips every untrusted hook without an error. Activation carries those `trusted_hash` lines over into the regenerated file (`lib/carry-codex-trust.sh`), so the guards stay on after `nix run .#update`. Folder trust (`[projects."<path>"] trust_level`, the "Do you trust this folder?" answer) is carried the same way, unless `config.local.toml` already declares that project. `enabled = false` is not carried, so a hook turned off by hand comes back on. A hook whose command changes in `config.base.toml` has to be trusted again in `/hooks`.
+- `~/.codex/hooks.json` is runtime-managed: other tools add their hooks there. Dotfiles only ensures referenced scripts under `~/.codex/hooks/` exist and removes the hooks that `requirements.toml` now runs.
+- Codex writes hook trust (`/hooks` → trust) as `[hooks.state."<key>"] trusted_hash` into `~/.codex/config.toml`, and skips every untrusted hook without an error. Activation carries those `trusted_hash` lines over into the regenerated file (`lib/carry-codex-trust.sh`), so the hooks in `hooks.json` (and, outside macOS, the guards) stay on after `nix run .#update`. Folder trust (`[projects."<path>"] trust_level`, the "Do you trust this folder?" answer) is carried the same way, unless `config.local.toml` already declares that project. `enabled = false` is not carried, so a hook turned off by hand comes back on. A user hook whose command or position changes has to be trusted again in `/hooks`.
 
 ## Migration behavior
 

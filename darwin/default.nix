@@ -13,6 +13,7 @@ in
   imports = [
     ./agent-vault.nix
     ./claude-host-plugins.nix
+    ./codex.nix
     ./homebrew.nix
     ./login-shell.nix
     ./nix.nix
