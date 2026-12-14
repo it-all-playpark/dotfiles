@@ -26,11 +26,13 @@ description = "workspace-write with Claude Code's sandbox read/write/network lim
 extends = ":workspace"
 
 [permissions.dotfiles.filesystem]
-# Credentials. ~/.config/gh stays readable: git / gh in Codex authenticate
-# with it (git.nix credential helper) until Codex goes through agent-vault.
+# Credentials. git / gh in the sandbox authenticate through agent-vault
+# (claude-code/bin/codex), so the gh tokens under ~/.config/gh* are denied too.
 "~/.ssh" = "deny"
 "~/.aws" = "deny"
 "~/.gnupg" = "deny"
+"~/.config/gh" = "deny"
+"~/.config/gh-*" = "deny"
 "~/.agent-vault" = "deny"
 "~/.orbstack" = "deny"
 "/Library/Application Support/ClaudeCode/managed-settings.d" = "deny"
