@@ -46,7 +46,8 @@ in
       "box-drive"
       "box-tools"
       "chatgpt"
-      "claude"
+      # Claude Duet (macOS Tahoe 以降・Apple Silicon のみ)。Claude デスクトップアプリ (cask "claude") の代わり
+      "claude-duet"
       "deepl"
       "font-hack-nerd-font"
       "google-chrome"
