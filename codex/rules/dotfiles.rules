@@ -3,7 +3,14 @@
 # Source: claude-code/settings.json deny/guard policy
 # =================================================================
 # Keep this file stable and repository-agnostic.
-# One-off approvals should stay in the local runtime copy under ~/.codex/rules/.
+# Activation copies this file to ~/.codex/rules/dotfiles.rules on every run
+# (Codex loads every regular *.rules file there and skips symlinks). One-off
+# approvals that Codex appends stay in the local ~/.codex/rules/default.rules.
+#
+# Prefix rules only see commands Codex can parse out of the shell script.
+# Scripts with $(), redirects or subshells are matched as one whole argv and
+# slip past these rules; the PreToolUse hooks (claude-hook-adapter.sh) read the
+# full command string and cover that case for the guards they run.
 #
 # decision="forbidden" : Auto-reject (dangerous, no valid agent use case)
 # decision="prompt"    : Require user confirmation before executing.
@@ -72,6 +79,12 @@ prefix_rule(pattern=["rm", "-rf"], decision="forbidden")
 prefix_rule(pattern=["rm", "-fr"], decision="forbidden")
 prefix_rule(pattern=["rm", "-r", "-f"], decision="forbidden")
 prefix_rule(pattern=["rm", "-f", "-r"], decision="forbidden")
+prefix_rule(pattern=["rm", "-r", "/"], decision="forbidden")
+prefix_rule(pattern=["/bin/rm", "-rf"], decision="forbidden")
+prefix_rule(pattern=["/bin/rm", "-fr"], decision="forbidden")
+prefix_rule(pattern=["/bin/rm", "-r", "-f"], decision="forbidden")
+prefix_rule(pattern=["/bin/rm", "-f", "-r"], decision="forbidden")
+prefix_rule(pattern=["/bin/rm", "-r"], decision="forbidden")
 prefix_rule(pattern=["find", "/", "-delete"], decision="forbidden")
 prefix_rule(pattern=["find", "/", "-exec", "rm"], decision="forbidden")
 
@@ -196,3 +209,28 @@ prefix_rule(pattern=["pipx", "install"], decision="forbidden")
 prefix_rule(pattern=["npm", "publish"], decision="forbidden")
 prefix_rule(pattern=["pnpm", "publish"], decision="forbidden")
 prefix_rule(pattern=["cargo", "publish"], decision="forbidden")
+
+# ------- Inline code / shell re-entry (forbidden) -------
+# Same as claude-code/settings.json: write code to a file under $TMPDIR and run
+# the file instead, so the full program is visible to the guards.
+prefix_rule(pattern=["python", "-c"], decision="forbidden")
+prefix_rule(pattern=["python3", "-c"], decision="forbidden")
+prefix_rule(pattern=["node", "-e"], decision="forbidden")
+prefix_rule(pattern=["node", "--eval"], decision="forbidden")
+prefix_rule(pattern=["node", "-p"], decision="forbidden")
+prefix_rule(pattern=["node", "--print"], decision="forbidden")
+prefix_rule(pattern=["ruby", "-e"], decision="forbidden")
+prefix_rule(pattern=["perl", "-e"], decision="forbidden")
+prefix_rule(pattern=["osascript"], decision="forbidden")
+prefix_rule(pattern=["bash", "-c"], decision="forbidden")
+prefix_rule(pattern=["sh", "-c"], decision="forbidden")
+prefix_rule(pattern=["zsh", "-c"], decision="forbidden")
+prefix_rule(pattern=["fish", "-c"], decision="forbidden")
+prefix_rule(pattern=["dash", "-c"], decision="forbidden")
+prefix_rule(pattern=["eval"], decision="forbidden")
+
+# ------- Remote package execution (forbidden) -------
+prefix_rule(pattern=["uvx"], decision="forbidden")
+prefix_rule(pattern=["bunx"], decision="forbidden")
+prefix_rule(pattern=["deno", "run"], decision="forbidden")
+prefix_rule(pattern=["deno", "eval"], decision="forbidden")
