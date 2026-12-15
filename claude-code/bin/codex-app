@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# codex-app: Codex desktop app（ChatGPT.app / Codex.app）が app-server として起動する codex。
+# app 同梱の codex を、agent-vault の env を付ける wrapper（同じ dir の codex）経由で起動する。
+#
+# desktop app は PATH を探さず、環境変数 CODEX_CLI_PATH か同梱の codex を直接起動するので、
+# PATH 上の wrapper を通らない。launchd agent com.playpark.codex-desktop-env
+# （home-manager/home/default.nix）が login 時に `launchctl setenv CODEX_CLI_PATH <このファイル>` する。
+# 実体は app と版のそろった同梱の codex を使う（mise の codex は app-server の版が app と食い違い得る）。
+#
+# 同梱の codex は、親 process（app の helper）が入っている .app を先に探し、無ければ
+# CODEX_APP_BUNDLES（: 区切り、既定 /Applications/ChatGPT.app:/Applications/Codex.app）の順に探す。
+set -euo pipefail
+
+bundles="${CODEX_APP_BUNDLES:-/Applications/ChatGPT.app:/Applications/Codex.app}"
+parent="$(ps -o comm= -p "$PPID" 2>/dev/null || true)"
+case "$parent" in
+*.app/Contents/*) bundles="${parent%%.app/Contents/*}.app:$bundles" ;;
+esac
+
+real=""
+rest="$bundles:"
+while [ -n "$rest" ] && [ -z "$real" ]; do
+  b="${rest%%:*}"
+  rest="${rest#*:}"
+  [ -z "$b" ] && continue
+  for rel in Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex Contents/Resources/codex-cli/bin/codex; do
+    if [ -x "$b/$rel" ]; then
+      real="$b/$rel"
+      break
+    fi
+  done
+done
+
+if [ -z "$real" ]; then
+  echo "codex-app: no bundled codex found in: $bundles" >&2
+  exit 127
+fi
+
+self="$0"
+if resolved="$(readlink -f "$0" 2>/dev/null)" && [ -n "$resolved" ]; then
+  self="$resolved"
+fi
+CODEX_WRAPPER_REAL="$real" exec "$(dirname "$self")/codex" "$@"

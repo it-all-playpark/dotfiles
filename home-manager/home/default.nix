@@ -336,7 +336,7 @@ in
       fi
 
       # guard hook は codex/requirements.toml が持つ（macOS は /etc/codex/requirements.toml、ほかは下で config.toml に足す）。
-      # hooks.json に残っている同じ hook を外し、二重に動かさない（他の tool が足した hook は残す）
+      # hooks.json に残っている同じ hook と、script がもう無い hook（zombie-kill）を外す（他の tool が足した hook は残す）
       if [ -f "$DOTFILES_CODEX/lib/strip-managed-hooks.sh" ]; then
         bash "$DOTFILES_CODEX/lib/strip-managed-hooks.sh" "$CODEX_DIR/hooks.json" ||
           echo "Warning: could not remove the guard hooks from $CODEX_DIR/hooks.json; they run twice until removed." >&2
@@ -609,6 +609,33 @@ in
   # 呼び出しは activation.setupHermes が担う (marker の有無で install/uninstall)。
   # 標準 plist は PATH 合成・KeepAlive・ThrottleInterval・陳腐化検知を自前で持つ。
   launchd.agents = lib.optionalAttrs pkgs.stdenv.isDarwin {
+    # Codex desktop app（ChatGPT.app / Codex.app）の app-server を claude-code/bin/codex-app 経由で起動させる。
+    # app は PATH の codex（agent-vault の wrapper）を使わず CODEX_CLI_PATH か同梱の codex を起動するので、
+    # GUI の launchd 環境に CODEX_CLI_PATH を入れる。値はパスだけで token は入らない（token は wrapper が
+    # app-server の env にだけ付ける）。効くのは setenv の後に起動した app から。codex-app が無ければ外す
+    # （app が存在しないパスを起動して壊れないように）。
+    codex-desktop-env = {
+      enable = true;
+      config = {
+        Label = "com.playpark.codex-desktop-env";
+        ProgramArguments = [
+          "/bin/sh"
+          "-c"
+          ''
+            app_cli="${config.home.homeDirectory}/.claude/bin/codex-app"
+            if [ -x "$app_cli" ]; then
+              exec /bin/launchctl setenv CODEX_CLI_PATH "$app_cli"
+            fi
+            exec /bin/launchctl unsetenv CODEX_CLI_PATH
+          ''
+        ];
+        RunAtLoad = true;
+        # symlink（activation.setupClaudeCode）が agent の load より後にできても、増減のたびにやり直す
+        WatchPaths = [ "${config.home.homeDirectory}/.claude/bin" ];
+        ProcessType = "Background";
+      };
+    };
+
     # hermes watchdog (S5, AC-4/AC-5) — ~/.hermes/jobs/*.json を定期 reconcile し、
     # 完了ジョブを Slack 通知 (notified dedup 付き) した上で workspace clone +
     # manifest を cleanup する。StartInterval で周期起動 (launchd は毎回新プロセス
