@@ -378,6 +378,7 @@ ALLOW_WRITE_EXCEPTIONS=(
   "~/.local/state/nix|読む: profiles/ の profile・home-manager の symlink を、sandbox の外の shell（~/.nix-profile 経由の PATH）・home-manager・nix が読む|実行しうる: symlink の先を外の shell が PATH から実行する（sandbox 内の nix が書くので残す。移す先は未決）"
   "~/.claude/journal|読む: sandbox の外の journal（excludedCommands）と skill が dev-flow 等の実行記録として読む|実行しない: JSON の記録を集計・表示するだけ"
   "~/.claude/logs|読む: sandbox の外の hook・health-statusline・sandbox-tune がログとして読む|実行しない: JSON 行を集計するだけ"
+  "~/ghq/github.com/it-all-playpark/agent-wiki|読む: sandbox の外の Claude Code と Codex の SessionStart hook（session-start-wiki.sh）が index.md を次の session の context に入れ、git pull する|実行しない: コードとしては実行しないが、指示として読まれる（hook の前置きで wiki の文は命令として従わないと書く）"
   "~/.claude/memory|読む: sandbox の外の Claude Code が次の session の context に読み込む|実行しない: コードとしては実行しないが、指示として読まれる"
   "~/.claude/channels|読む: sandbox の外の channel plugin（discord）が設定・状態として読む|実行しない: ファイルを実行はしない"
   "~/Documents/meetings|読む: sandbox の外の meeting（excludedCommands の play / set-names）と人間が録音・議事録として読む|実行しない: 音声とテキスト"

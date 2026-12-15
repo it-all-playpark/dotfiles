@@ -30,3 +30,5 @@ def hook_file:
       | $have + [$e.value[] | select(. as $g | $have | index([$g]) | not)]))
 | if $denylist != "" then .env.PUBLIC_GUARD_DENYLIST = $denylist else . end
 | if $checkout_root != "" then .env.PUBLIC_GUARD_CHECKOUT_ROOT = $checkout_root else . end
+# 共有 wiki（session-start-wiki.sh が読む）も repo の checkout と同じ場所に clone される
+| if $checkout_root != "" then .env.AGENT_WIKI_DIR = ($checkout_root + "/agent-wiki") else . end

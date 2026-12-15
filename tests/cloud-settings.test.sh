@@ -83,7 +83,7 @@ fi
 
 OUT2="$(gen '{}' /x/denylist /x/repos)"
 if ! jq -e 'has("env")' <<<"$OUT" >/dev/null &&
-  [ "$(jq -c '.env' <<<"$OUT2")" = '{"PUBLIC_GUARD_DENYLIST":"/x/denylist","PUBLIC_GUARD_CHECKOUT_ROOT":"/x/repos"}' ]; then
+  [ "$(jq -c '.env' <<<"$OUT2")" = '{"PUBLIC_GUARD_DENYLIST":"/x/denylist","PUBLIC_GUARD_CHECKOUT_ROOT":"/x/repos","AGENT_WIKI_DIR":"/x/repos/agent-wiki"}' ]; then
   pass "6_env_only_when_given"
 else
   fail "6_env_only_when_given" "$(jq -c '.env' <<<"$OUT2")"
