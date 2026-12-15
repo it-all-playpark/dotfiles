@@ -28,6 +28,8 @@
 #   AGENT_VAULT_CA_BUNDLE         既定 $HOME/.local/state/agent-vault/ca-bundle.pem
 #   AGENT_VAULT_PROXY_PORT        既定 14322
 #   AGENT_VAULT_VAULT             既定 default
+#   CODEX_WRAPPER_REAL            exec する実体。PATH から探さずにこれを使う（codex-app が desktop app 同梱の
+#                                 codex を渡す）。実体に渡す env からは外す
 set -euo pipefail
 
 warn() {
@@ -60,6 +62,16 @@ if [ -z "${HTTPS_PROXY:-}" ] && [ -r "$token_file" ]; then
     export GIT_CONFIG_COUNT=$((n + 1))
   fi
   unset token proxy no_vault n
+fi
+
+if [ -n "${CODEX_WRAPPER_REAL:-}" ]; then
+  real="$CODEX_WRAPPER_REAL"
+  unset CODEX_WRAPPER_REAL
+  if [ ! -x "$real" ]; then
+    warn "CODEX_WRAPPER_REAL is not executable: $real"
+    exit 127
+  fi
+  exec "$real" "$@"
 fi
 
 # PATH から shim dir（$HOME/.claude/bin と自身の物理 dir）を除いて実体を解決する

@@ -241,16 +241,20 @@ cat >"$TMPROOT/hooks.json" <<'JSON'
       {"type":"command","command":"python3 '/Users/x/.codex/hooks/memory-monitor.py'"}
     ]}
   ],
+  "SessionStart":[{"matcher":"startup","hooks":[
+    {"type":"command","command":"SCRIPT=\"$HOME/.claude/skills/claude-zombie-kill/scripts/zombie-kill.sh\"; [[ -x \"$SCRIPT\" ]] && bash \"$SCRIPT\" --force --min-hours 48"}
+  ]}],
   "Stop":[{"hooks":[{"type":"command","command":"other-tool codex-hook"}]}]
 }}
 JSON
 bash "$STRIP" "$TMPROOT/hooks.json" >/dev/null
-if ! grep -qE 'credential-guard|secret-mask' "$TMPROOT/hooks.json" &&
+if ! grep -qE 'credential-guard|secret-mask|zombie-kill' "$TMPROOT/hooks.json" &&
+  [[ "$(jq '.hooks | has("SessionStart")' "$TMPROOT/hooks.json")" == false ]] &&
   [[ "$(jq '[.hooks[][].hooks[]] | length' "$TMPROOT/hooks.json")" == 3 ]] &&
   [[ "$(jq '.hooks.PreToolUse | length' "$TMPROOT/hooks.json")" == 1 ]]; then
-  pass "strip-managed-hooks removes only the guard hooks and their empty groups"
+  pass "strip-managed-hooks removes only the guard and zombie-kill hooks and their empty groups"
 else
-  fail "strip-managed-hooks removes only the guard hooks and their empty groups" "$(cat "$TMPROOT/hooks.json")"
+  fail "strip-managed-hooks removes only the guard and zombie-kill hooks and their empty groups" "$(cat "$TMPROOT/hooks.json")"
 fi
 backups=$(find "$TMPROOT" -maxdepth 1 -name 'hooks.json.backup.*' | wc -l | tr -d ' ')
 before="$(cat "$TMPROOT/hooks.json")"

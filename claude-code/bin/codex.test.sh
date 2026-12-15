@@ -51,7 +51,7 @@ mkdir -p "$FAKE_BIN" "$SHIM_BIN" "$(dirname "$TOKEN_FILE")" "$(dirname "$CA_BUND
 cat >"$FAKE_BIN/codex" <<'FAKE'
 #!/usr/bin/env bash
 for v in HTTPS_PROXY HTTP_PROXY NO_PROXY SSL_CERT_FILE GIT_SSL_CAINFO NODE_EXTRA_CA_CERTS NIX_SSL_CERT_FILE \
-  CLOUDSDK_CORE_CUSTOM_CA_CERTS_FILE CLAUDE_GH_VAULT GIT_CONFIG_COUNT; do
+  CLOUDSDK_CORE_CUSTOM_CA_CERTS_FILE CLAUDE_GH_VAULT GIT_CONFIG_COUNT CODEX_WRAPPER_REAL; do
   printf '%s=%s\n' "$v" "${!v-<unset>}"
 done
 i=0
@@ -125,6 +125,30 @@ if [[ $code == 127 ]] && grep -qF "real 'codex' not found" <<<"$out"; then
   pass "exits 127 when only the shim is on PATH"
 else
   fail "exits 127 when only the shim is on PATH" "code=$code out=$out"
+fi
+
+echo "=== CODEX_WRAPPER_REAL ==="
+ALT_BIN="$TMPROOT/alt-bin"
+mkdir -p "$ALT_BIN"
+{
+  echo '#!/usr/bin/env bash'
+  echo 'echo alt=1'
+  sed 1d "$FAKE_BIN/codex"
+} >"$ALT_BIN/codex"
+chmod +x "$ALT_BIN/codex"
+out="$(env -i HOME="$HOME_T" PATH="$SHIM_BIN:/usr/bin:/bin" AGENT_VAULT_PROXY_PORT="$OPEN_PORT" CODEX_WRAPPER_REAL="$ALT_BIN/codex" "$SHIM_BIN/codex" app-server 2>&1)"
+check "execs CODEX_WRAPPER_REAL without a PATH lookup" "$out" "alt=1"
+check "CODEX_WRAPPER_REAL: env is still added" "$out" "CLAUDE_GH_VAULT=1"
+check "CODEX_WRAPPER_REAL is not passed on" "$out" "CODEX_WRAPPER_REAL=<unset>"
+check "CODEX_WRAPPER_REAL: argv is passed through" "$out" "arg=[app-server]"
+set +e
+out="$(env -i HOME="$HOME_T" PATH="$SHIM_BIN:$FAKE_BIN:/usr/bin:/bin" AGENT_VAULT_PROXY_PORT="$CLOSED_PORT" CODEX_WRAPPER_REAL="$TMPROOT/none" "$SHIM_BIN/codex" 2>&1)"
+code=$?
+set -e
+if [[ $code == 127 ]] && grep -qF "CODEX_WRAPPER_REAL is not executable" <<<"$out"; then
+  pass "missing CODEX_WRAPPER_REAL exits 127 instead of falling back to PATH"
+else
+  fail "missing CODEX_WRAPPER_REAL exits 127 instead of falling back to PATH" "code=$code out=$out"
 fi
 
 echo ""
