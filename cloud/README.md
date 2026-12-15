@@ -15,7 +15,7 @@ bash "$HOME/.dotfiles-cloud/cloud/setup.sh" \
 
 - clone 先はどこでもよい（`setup.sh` は自分の場所から checkout のパスを決める）。セッションに付けた repo の checkout（`/home/user/<NAME>`）とは別の場所にする
 - `--denylist` は public repo guard が読む固有語の一覧。dotfiles-private をセッションに付けていれば、そこにある。hook は実行のたびにファイルの有無を見るので、setup の時点で無くてもよい
-- `--checkout-root` は repo の checkout が `<dir>/<NAME>` に並ぶ場所。`gh api repos/OWNER/NAME/…` の提出先の `.public-repo` をここで探す
+- `--checkout-root` は repo の checkout が `<dir>/<NAME>` に並ぶ場所。`gh api repos/OWNER/NAME/…` の提出先の `.public-repo` をここで探す。共有 wiki（`<dir>/agent-wiki`）の場所もここから決める（環境に agent-wiki の repo を付けておく）
 
 ## 何が入るか
 
@@ -33,5 +33,6 @@ bash "$HOME/.dotfiles-cloud/cloud/setup.sh" \
 | `pretool-public-repo-guard.sh` | public repo（`.public-repo` がある repo）への git push・`gh api` での PR / issue / comment 作成に、個人情報・取引先名・secret らしき文字列があれば確認を求める |
 | `pretool-bash-credential-guard.sh` | `$PROD_*` の参照・`.env.production` の読み込み・prod の aws profile（Jev を使う 2 段目は鍵が無いので動かない） |
 | `pretool-gh-pr-self-approve-guard.sh` | `gh pr review --approve` |
+| `session-start-wiki.sh` | 止めるものではない。共有 wiki の index.md を session の文脈に入れる（Mac の Claude Code・Codex と同じ wiki を読む） |
 
 `posttool-injection-screen.sh` は判定が Jev（AI Gateway の鍵）だけなので入れない。

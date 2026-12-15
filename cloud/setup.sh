@@ -18,6 +18,7 @@ CLOUD_HOOKS=(
   pretool-public-repo-guard.sh
   pretool-bash-credential-guard.sh
   pretool-gh-pr-self-approve-guard.sh
+  session-start-wiki.sh
 )
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

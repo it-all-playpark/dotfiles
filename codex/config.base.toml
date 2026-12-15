@@ -41,6 +41,9 @@ extends = ":workspace"
 "~/ghq/github.com/it-all-playpark/dotfiles/claude-code/bin" = "read"
 "~/ghq/github.com/it-all-playpark/dotfiles/claude-code/hooks" = "read"
 "~/ghq/github.com/it-all-playpark/dotfiles/codex" = "read"
+# Shared wiki for Claude and Codex (claude-code/hooks/session-start-wiki.sh loads its
+# index at session start). Codex writes pages there and pushes to its main.
+"~/ghq/github.com/it-all-playpark/agent-wiki" = "write"
 
 [permissions.dotfiles.filesystem.":workspace_roots"]
 # Globs only take "deny", so the per-repo entries are subpaths of the workspace.
