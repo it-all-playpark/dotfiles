@@ -19,5 +19,6 @@
     ./vm-egress-proxy.nix
     ./resource-watchdog.nix
     ./openpost.nix
+    ./tableplus.nix
   ];
 }
