@@ -44,6 +44,7 @@
     "DISABLE_AUTOUPDATER": "1",
     "E2E_BROWSER_SINGLE_PROCESS": "1",
     "FORCE_AUTOUPDATE_PLUGINS": "1",
+    "MISE_LOG_LEVEL": "error",
     "NEXT_DEV_POLL_INTERVAL_MS": "1000",
     "NODE_USE_ENV_PROXY": "1",
     "NODE_USE_SYSTEM_CA": "0",
@@ -394,7 +395,11 @@
       "Skill",
       "WebSearch",
       "Bash(zernio post *)",
-      "Bash(gh api repos/playpark-llc/corporate-site/git/refs *)"
+      "Bash(gh api repos/playpark-llc/corporate-site/git/refs *)",
+      "Bash(gh api -X POST repos/*/*/pulls *)",
+      "Bash(gh api -X PATCH repos/*/*/pulls/* *)",
+      "Bash(gh api -X POST repos/*/*/issues/*/comments *)",
+      "Bash(gh api -X POST repos/*/*/issues/*/labels *)"
     ],
     "defaultMode": "auto",
     "deny": [
@@ -412,9 +417,7 @@
       "Bash(gh api --method PUT *)",
       "Bash(gh api --method PATCH *)",
       "Bash(gh api -X DELETE *)",
-      "Bash(gh api -X POST *)",
       "Bash(gh api -X PUT *)",
-      "Bash(gh api -X PATCH *)",
       "Bash(gh api graphql *)",
       "Bash(git push --mirror *)",
       "Bash(git push --all *)",
