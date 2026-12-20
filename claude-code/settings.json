@@ -394,7 +394,11 @@
       "Skill",
       "WebSearch",
       "Bash(zernio post *)",
-      "Bash(gh api repos/playpark-llc/corporate-site/git/refs *)"
+      "Bash(gh api repos/playpark-llc/corporate-site/git/refs *)",
+      "Bash(gh api -X POST repos/*/*/pulls *)",
+      "Bash(gh api -X PATCH repos/*/*/pulls/* *)",
+      "Bash(gh api -X POST repos/*/*/issues/*/comments *)",
+      "Bash(gh api -X POST repos/*/*/issues/*/labels *)"
     ],
     "defaultMode": "auto",
     "deny": [
@@ -412,9 +416,7 @@
       "Bash(gh api --method PUT *)",
       "Bash(gh api --method PATCH *)",
       "Bash(gh api -X DELETE *)",
-      "Bash(gh api -X POST *)",
       "Bash(gh api -X PUT *)",
-      "Bash(gh api -X PATCH *)",
       "Bash(gh api graphql *)",
       "Bash(git push --mirror *)",
       "Bash(git push --all *)",
