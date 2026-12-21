@@ -4,14 +4,12 @@
 # Run from the repo root: bash tests/sandbox-excluded-commands.test.sh
 # Requires: jq
 #
-# Verifies that the bin/ bare command names that must run outside the sandbox
-# (resolved via PATH once skills#582 (dev-flow/playpark-core) and skills#585
-# (playpark-skills)'s bin/ wrappers are installed) are registered in both their argument-less
-# form (`<name>`) and argument-taking form (`<name> *`), that every bin in
-# the skills checkout's plugins/*/bin/ is excluded or not exactly as the plugin's
-# bin-sandbox.tsv classifies it (issue #238), and that the
-# pre-existing entries (zernio, etc.) are preserved
-# unchanged. The .claude/skills 系 9 件は issue #179 で削除済み
+# claude-plugins の plugin は実行物を libexec/ に置き、skill は `<plugin の場所>/libexec/<name>` の絶対パスで呼ぶ
+# （top-level bin/ は claude.ai の plugin 配布に載らない）。plugin の場所は auto-update のたびに版の
+# ディレクトリが変わるので、excludedCommands に固定の形では登録できない。sandbox 外が要るもの（outside）は
+# 使うときに host-exec で動かす。ここでは、plugin の実行物の名前も libexec の絶対パスも登録されていないこと、
+# libexec の全実行物が plugin の bin-sandbox.tsv で分類されていること（issue #238）、
+# 残す entry（zernio 等）がそのままであることを確かめる。 The .claude/skills 系 9 件は issue #179 で削除済み
 # （skills#584 の 3 plugin 化に追従）。
 # gh / git は issue #249 で削除済み（sandbox 内で agent-vault 経由で認証する）。
 # skills の checkout 配下の glob と bats 系ランナーは脱出口になるので登録しない（無いことを確かめる）。
@@ -61,62 +59,38 @@ has_entry() {
   jq -e --arg e "$1" 'index($e) != null' <<<"${EXCLUDED_JSON}" >/dev/null
 }
 
-count_entry() {
-  jq --arg e "$1" 'map(select(. == $e)) | length' <<<"${EXCLUDED_JSON}"
-}
-
-BARE_NAMES=(
-  "journal"
-)
-
 # ---------------------------------------------------------------------------
-# bare_name_entries_present
+# retired_plugin_bare_names_removed
+# plugin の bin/ を PATH に載せていた頃の bare 名。skill は libexec の絶対パスで呼ぶので一致せず、
+# 残すと同じ名前の別物（PATH の先頭に置かれたもの）だけが sandbox 外で走る。
 # ---------------------------------------------------------------------------
-echo "- bare_name_entries_present"
-missing=()
-for n in "${BARE_NAMES[@]}"; do
-  has_entry "${n}" || missing+=("${n}")
-  has_entry "${n} *" || missing+=("${n} *")
+echo "- retired_plugin_bare_names_removed"
+RETIRED=("journal" "journal *" "mem-triage" "mem-triage *" "meeting play *" "meeting set-names *")
+retired_left=()
+for e in "${RETIRED[@]}"; do
+  has_entry "${e}" && retired_left+=("${e}")
 done
-if [ "${#missing[@]}" -eq 0 ]; then
-  pass "bare_name_entries_present"
+if [ "${#retired_left[@]}" -eq 0 ]; then
+  pass "retired_plugin_bare_names_removed"
 else
-  fail "bare_name_entries_present" "Missing entries: ${missing[*]}"
-fi
-
-# ---------------------------------------------------------------------------
-# bare_name_entries_not_duplicated
-# ---------------------------------------------------------------------------
-echo "- bare_name_entries_not_duplicated"
-dupes=()
-for n in "${BARE_NAMES[@]}"; do
-  c1="$(count_entry "${n}")"
-  c2="$(count_entry "${n} *")"
-  [ "${c1}" -eq 1 ] || dupes+=("${n} (count=${c1})")
-  [ "${c2}" -eq 1 ] || dupes+=("${n} * (count=${c2})")
-done
-if [ "${#dupes[@]}" -eq 0 ]; then
-  pass "bare_name_entries_not_duplicated"
-else
-  fail "bare_name_entries_not_duplicated" "Unexpected counts: ${dupes[*]}"
+  fail "retired_plugin_bare_names_removed" "Should be removed but present: ${retired_left[*]}"
 fi
 
 # ---------------------------------------------------------------------------
 # skills_bins_match_classification / skills_bins_check_detects_mismatch
-# skills の plugins/<plugin>/bin/ にある bare 名は、plugin 側の plugins/<plugin>/bin-sandbox.tsv が
+# plugins/<plugin>/libexec/ の実行物は、plugin 側の plugins/<plugin>/bin-sandbox.tsv が
 # inside（sandbox 内で動かす）/ outside（sandbox 外が要る）に分類する（理由もそこに書く）。
-# ここでは excludedCommands がその分類に合っているかだけを見る:
-#   outside → bare 形と ` *` 形の両方が excludedCommands にある
-#   inside  → どちらも excludedCommands に無い（外に出すと repo のコードを実行する bin が脱出口になる）
-#   分類が無い bin（tsv の行が無い・tsv が無い）は判断できないので落とす（issue #238）
-# 分類を plugin 側に置くので、inside の bin を足すたびにここへ後追いで書き足さなくてよい。
+# どちらも excludedCommands には入れない（名前・`*/libexec/<name>` のどの形でも）:
+#   inside  → 外に出すと repo のコードを実行するものが脱出口になる
+#   outside → plugin の場所が更新で変わるので固定で書けない。使うときに host-exec で動かす
+#   分類が無いもの（tsv の行が無い・tsv が無い）は判断できないので落とす（issue #238）
 # ---------------------------------------------------------------------------
 SKILLS_PLUGINS_DIR="${SKILLS_PLUGINS_DIR:-${HOME}/ghq/github.com/it-all-playpark/claude-plugins/plugins}"
 
-# plugins dir の bin のうち分類と excludedCommands が合わないものを "<理由>: <name>" の形で出す
+# plugins dir の libexec のうち分類が無いもの・excludedCommands に入っているものを "<理由>: <name>" の形で出す
 mismatched_skills_bins() {
   local bin name plugin_dir tsv where
-  for bin in "$1"/*/bin/*; do
+  for bin in "$1"/*/libexec/*; do
     [ -f "${bin}" ] || continue
     name="$(basename "${bin}")"
     plugin_dir="$(dirname "$(dirname "${bin}")")"
@@ -124,11 +98,11 @@ mismatched_skills_bins() {
     where=""
     [ -f "${tsv}" ] && where="$(awk -F'\t' -v n="${name}" '$1 == n { print $2; exit }' "${tsv}")"
     case "${where}" in
-    outside)
-      if ! has_entry "${name}" || ! has_entry "${name} *"; then echo "outside but not excluded: ${name}"; fi
-      ;;
-    inside)
-      if has_entry "${name}" || has_entry "${name} *"; then echo "inside but excluded: ${name}"; fi
+    inside | outside)
+      if has_entry "${name}" || has_entry "${name} *" ||
+        jq -e --arg n "${name}" 'any(.[]; test("/libexec/" + $n + "( |$)"))' <<<"${EXCLUDED_JSON}" >/dev/null; then
+        echo "${where} but excluded: ${name}"
+      fi
       ;;
     *) echo "unclassified: ${name}" ;;
     esac
@@ -151,16 +125,20 @@ fi
 echo "- skills_bins_check_detects_mismatch"
 FIXTURE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sandbox-excluded-fixture.XXXXXX")"
 trap 'rm -rf "${FIXTURE_DIR}"' EXIT
-mkdir -p "${FIXTURE_DIR}/dev-flow/bin" "${FIXTURE_DIR}/playpark-core/bin" "${FIXTURE_DIR}/no-tsv/bin"
-touch "${FIXTURE_DIR}/dev-flow/bin/ci-wait" \
-  "${FIXTURE_DIR}/dev-flow/bin/unclassified-fixture-bin" \
-  "${FIXTURE_DIR}/dev-flow/bin/outside-fixture-bin" \
-  "${FIXTURE_DIR}/playpark-core/bin/journal" \
-  "${FIXTURE_DIR}/no-tsv/bin/no-tsv-fixture-bin"
-printf '# header\nci-wait\tinside\tr\noutside-fixture-bin\toutside\tr\n' >"${FIXTURE_DIR}/dev-flow/bin-sandbox.tsv"
+mkdir -p "${FIXTURE_DIR}/dev-flow/libexec" "${FIXTURE_DIR}/playpark-core/libexec" "${FIXTURE_DIR}/no-tsv/libexec"
+touch "${FIXTURE_DIR}/dev-flow/libexec/ci-wait" \
+  "${FIXTURE_DIR}/dev-flow/libexec/unclassified-fixture-bin" \
+  "${FIXTURE_DIR}/dev-flow/libexec/top" \
+  "${FIXTURE_DIR}/playpark-core/libexec/journal" \
+  "${FIXTURE_DIR}/no-tsv/libexec/no-tsv-fixture-bin"
+# top は "/usr/bin/top *" の名前と同じだが、/libexec/top ではないので一致しない（検出されない）
+printf '# header\nci-wait\tinside\tr\ntop\toutside\tr\n' >"${FIXTURE_DIR}/dev-flow/bin-sandbox.tsv"
 printf 'journal\tinside\tr\n' >"${FIXTURE_DIR}/playpark-core/bin-sandbox.tsv"
+EXCLUDED_JSON_SAVED="${EXCLUDED_JSON}"
+EXCLUDED_JSON="$(jq -c '. + ["/x/dev-flow/libexec/ci-wait *"]' <<<"${EXCLUDED_JSON}")"
 detected="$(mismatched_skills_bins "${FIXTURE_DIR}" | sort | paste -sd ',' -)"
-expected="inside but excluded: journal,outside but not excluded: outside-fixture-bin,unclassified: no-tsv-fixture-bin,unclassified: unclassified-fixture-bin"
+EXCLUDED_JSON="${EXCLUDED_JSON_SAVED}"
+expected="inside but excluded: ci-wait,unclassified: no-tsv-fixture-bin,unclassified: unclassified-fixture-bin"
 if [ "${detected}" = "${expected}" ]; then
   pass "skills_bins_check_detects_mismatch"
 else
@@ -235,8 +213,6 @@ fi
 echo "- other_existing_entries_preserved"
 OTHER_ENTRIES=(
   "zernio:*"
-  "meeting play *"
-  "meeting set-names *"
 )
 missing_other=()
 for e in "${OTHER_ENTRIES[@]}"; do
@@ -302,10 +278,10 @@ fi
 # total_entry_count
 # ---------------------------------------------------------------------------
 echo "- total_entry_count"
-if [ "${total_len}" -eq 10 ]; then
+if [ "${total_len}" -eq 4 ]; then
   pass "total_entry_count"
 else
-  fail "total_entry_count" "Expected 10 entries, got ${total_len}"
+  fail "total_entry_count" "Expected 4 entries, got ${total_len}"
 fi
 
 # ---------------------------------------------------------------------------
