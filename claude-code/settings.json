@@ -561,13 +561,7 @@
     "autoAllowBashIfSandboxed": true,
     "enabled": true,
     "excludedCommands": [
-      "journal",
-      "journal *",
-      "mem-triage",
-      "mem-triage *",
       "zernio:*",
-      "meeting play *",
-      "meeting set-names *",
       "/usr/bin/top *",
       "/usr/bin/pgrep *",
       "/usr/sbin/lsof *"

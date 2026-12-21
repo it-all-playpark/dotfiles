@@ -145,8 +145,8 @@ report() {
 new_case() {
   CASE="${TMPROOT}/$1"
   local install="${CASE}/home/${INSTALL_REL}"
-  mkdir -p "${install}/bin" "${CASE}/ps"
-  cp "${STUBS}/mem-triage" "${install}/bin/mem-triage"
+  mkdir -p "${install}/libexec" "${CASE}/ps"
+  cp "${STUBS}/mem-triage" "${install}/libexec/mem-triage"
   jq -n --arg p "${install}" '{version: 2, plugins: {"playpark-skills@playpark": [{scope: "user", installPath: $p}]}}' \
     >"${CASE}/home/.claude/plugins/installed_plugins.json"
   printf '    1 ??       node /opt/servers/orphan-a.js --stdio\n' >"${CASE}/ps/201"
@@ -320,17 +320,17 @@ fi
 
 # ---------------------------------------------------------------------------
 # resolves_mem_triage_from_install_path（AC-6）: 実行する mem-triage は installed_plugins.json の
-# playpark-skills の installPath の下の bin/mem-triage。cache に別の版があっても、installPath が指す方だけを呼ぶ
+# playpark-skills の installPath の下の libexec/mem-triage。cache に別の版があっても、installPath が指す方だけを呼ぶ
 # ---------------------------------------------------------------------------
 echo "- resolves_mem_triage_from_install_path"
 new_case resolve
 report 19 >"${CASE}/triage-1.json"
 report 50 >"${CASE}/triage-2.json"
 other="${CASE}/home/.claude/plugins/cache/playpark/playpark-skills/zzz999"
-mkdir -p "${other}/bin"
+mkdir -p "${other}/libexec"
 # shellcheck disable=SC2016 # 意図的: ${WD_CASE} はスタブの実行時に展開する
-printf '#!/bin/bash\ntouch "${WD_CASE}/other-version-called"\necho "{}"\n' >"${other}/bin/mem-triage"
-chmod +x "${other}/bin/mem-triage"
+printf '#!/bin/bash\ntouch "${WD_CASE}/other-version-called"\necho "{}"\n' >"${other}/libexec/mem-triage"
+chmod +x "${other}/libexec/mem-triage"
 run_wd
 if [ "${RC}" -eq 0 ] && [ "$(triage_calls)" = 2 ] && [ ! -e "${CASE}/other-version-called" ] && [ "$(kills)" = "${ONLY_SAFE_KILL}" ]; then
   pass "resolves_mem_triage_from_install_path"
@@ -359,12 +359,12 @@ for why in no_install_path invalid_json no_script outside_plugins_dir; do
     want="を読めない"
     ;;
   no_script)
-    rm "${CASE}/home/${INSTALL_REL}/bin/mem-triage"
+    rm "${CASE}/home/${INSTALL_REL}/libexec/mem-triage"
     want="mem-triage が無い"
     ;;
   outside_plugins_dir)
-    mkdir -p "${CASE}/writable/bin"
-    cp "${STUBS}/mem-triage" "${CASE}/writable/bin/mem-triage"
+    mkdir -p "${CASE}/writable/libexec"
+    cp "${STUBS}/mem-triage" "${CASE}/writable/libexec/mem-triage"
     jq -n --arg p "${CASE}/writable" '{plugins: {"playpark-skills@playpark": [{installPath: $p}]}}' >"${plugins_json}"
     want="の外を指している"
     ;;

@@ -150,7 +150,7 @@ def resolve_mem_triage(plugins_json):
     # 実行するのは installed_plugins.json と同じ plugins ディレクトリの下にあるものだけ
     # （installPath が sandbox から書ける checkout を指していたら、そこのスクリプトを sandbox の外で走らせることになる）
     plugins_dir = os.path.realpath(os.path.dirname(plugins_json))
-    script = os.path.realpath(os.path.join(install_path, "bin", "mem-triage"))
+    script = os.path.realpath(os.path.join(install_path, "libexec", "mem-triage"))
     if os.path.commonpath([plugins_dir, script]) != plugins_dir:
         raise Skip(f"installPath が {plugins_dir} の外を指している: {install_path}")
     if not os.path.isfile(script):

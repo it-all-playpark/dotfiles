@@ -605,11 +605,12 @@ main に追随できるよう、旧 link mode の inline marketplace `playpark-l
 - GitHub 由来の plugin は起動時に自動 install されない。各マシンで一度 install する（下記導入手順）
 - auto-update は起動後 0〜10 分の遅延で走り、`/reload-plugins` か次回起動で反映される
 
-`bin/` の bare 名（`journal` / `secfloor-classify` 等）は Claude Code が plugin の `bin/` を
-PATH に載せることで解決する。`sandbox.excludedCommands` には bare 名を登録し、
+playpark の plugin は実行物を `libexec/` に置き、skill は `<plugin の場所>/libexec/<name>` の絶対パスで呼ぶ
+（top-level `bin/` は claude.ai の plugin 配布に載らないため廃止。PATH には載らない）。plugin の場所は auto-update の
+たびに版のディレクトリが変わるので、`sandbox.excludedCommands` には plugin の実行物を登録しない。sandbox 外が要るもの
+（plugin の `bin-sandbox.tsv` で outside。今は `mem-triage`）は使うときに host-exec で動かす。
 `~/.claude/skills/*` 系 glob は撤去済み（issue #179）。plugin cache（`~/.claude/plugins/cache/playpark/*`）の
 パスの glob も撤去した: `*` が `..` に一致し、`<cache>/../../<書ける場所>/x.sh` で任意のスクリプトが sandbox 外で走るため。
-sandbox 外が要るスクリプトは plugin の `bin/` に足して bare 名で登録する。
 
 hooks の `journal.sh` / `zombie-kill.sh` 参照 3 箇所は skills#572 で plugin の hooks.json へ
 移植済み。dotfiles 側の重複 entry と `claude-code/hooks/` の移植済みスクリプトは issue #185 で削除した。
@@ -633,8 +634,8 @@ SKILL.md frontmatter 検証はコンテナ内では発火しない（gateway 側
    （private repo として扱われる環境では git の認証（`gh auth setup-git` 等）が必要）
 5. `/plugin` → Marketplaces → `playpark` で auto-update を有効化
 6. `/dev-flow` が出ることを確認
-7. セッション内で `command -v journal` と `command -v secfloor-classify` が
-   `~/.claude/plugins/cache/playpark/...` 配下を返すことを確認
+7. `~/.claude/plugins/installed_plugins.json` の `playpark-skills@playpark` の `installPath` の下に
+   `libexec/mem-triage` があることを確認（resource-watchdog がここから呼ぶ）
 
 ## Rollback
 
