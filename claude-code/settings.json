@@ -14,7 +14,6 @@
   },
   "dialogExpiry": "10m",
   "editorMode": "vim",
-  "effortLevel": "high",
   "enableAllProjectMcpServers": false,
   "enabledPlugins": {
     "bg-sessions@playpark": true,
@@ -66,7 +65,7 @@
   },
   "fallbackModel": [
     "claude-opus-5-5",
-    "claude-sonnet-5-5"
+    "claude-sonnet-5-6"
   ],
   "hooks": {
     "Notification": [
