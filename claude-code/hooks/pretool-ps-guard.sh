@@ -15,8 +15,9 @@
 #   ps があれば deny。pgrep / lsof / top があり、コマンド全体が「/usr/bin/pgrep /usr/sbin/lsof /usr/bin/top の
 #   どれかで始まる 1 行の単独コマンド（`;` `&` `|` `$(` backtick `<` `>` を含まない）」でなければ deny。
 #   引数（`echo ps` `git log --grep=ps` `docker ps` `pnpm ps`）や語の一部（`topgrade`）は見ない。
-#   シングルクォートの中身と、区切りをクォートした heredoc（`<<'EOF'`）の本文は展開されない文字列なので
-#   先に取り除く（PR 本文や commit message に `ps aux | head` と書いても止めない）。
+#   シングルクォートの中身、`$`・backtick・`\` を含まないダブルクォートの中身、区切りをクォートした
+#   heredoc（`<<'EOF'`）の本文は展開されない文字列なので先に取り除く（`/usr/bin/pgrep -lf "a|b"` の | は区切りではない。
+#   PR 本文や commit message に `ps aux | head` と書いても止めない）。
 #   lexical な判定でシェルの完全なパースではない。目的は書き方の誘導で、見逃しは EPERM に戻るだけ。
 #
 # 出力:
@@ -33,7 +34,10 @@ if [[ -z $CMD ]]; then
   exit 0
 fi
 
-# クォートした heredoc の本文を除き、残りからシングルクォートの中身を除く
+# クォートした heredoc の本文を除き、残りからシングルクォートと、展開を含まないダブルクォートを除く。
+# 左から順に対にするので、1 つの置換にまとめる（`"it's"` の ' を開始とみなさない）
+# shellcheck disable=SC2016 # 意図的なリテラル: `$` と backtick の字面を探す
+QUOTED_LITERAL_RE='s/'\''[^'\'']*'\''|"[^"$`\\]*"//g'
 STRIPPED=$(printf '%s\n' "$CMD" | awk '
   delim != "" {
     line = $0
@@ -51,7 +55,7 @@ STRIPPED=$(printf '%s\n' "$CMD" | awk '
       delim = d
     }
   }
-' | sed "s/'[^']*'//g")
+' | sed -E "$QUOTED_LITERAL_RE")
 
 deny() {
   jq -cn --arg reason "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$reason}}'

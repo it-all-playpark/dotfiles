@@ -91,6 +91,10 @@ run_case "ps with env prefix" 'LC_ALL=C ps aux' "deny"
 run_case "ps on second line" $'echo start\n/bin/ps aux' "deny"
 run_case "non-allowed absolute path" '/usr/bin/ps aux' "deny"
 run_case "ps inside double quotes is expanded" 'echo "$(ps aux)"' "deny"
+run_case "backtick ps inside double quotes is expanded" 'echo "x|`ps aux`"' "deny"
+run_case "double-quoted pattern then pipe" '/usr/bin/pgrep -lf "node|vite" | head' "deny"
+run_case "bare pgrep with double-quoted pattern" 'pgrep -lf "node|vite"' "deny"
+run_case "ps after apostrophe in double quotes" $'echo "it\'s"; ps aux; echo "it\'s"' "deny"
 
 # --- ps は環境変数（e / -E）を出せるので excludedCommands に無い。単独・絶対パス形でも deny ---
 echo "[ps in any form — should deny]"
@@ -106,6 +110,7 @@ run_case "absolute pgrep" '/usr/bin/pgrep -l claude' "pass"
 run_case "absolute top narrowed by args" '/usr/bin/top -l 1 -o mem -n 15 -stats pid,ppid,command,cpu,mem,time' "pass"
 run_case "absolute lsof" '/usr/sbin/lsof -nP -iTCP:3000 -sTCP:LISTEN' "pass"
 run_case "absolute pgrep with quoted pattern" "/usr/bin/pgrep -lf 'node|vite'" "pass"
+run_case "absolute pgrep with double-quoted pattern" '/usr/bin/pgrep -lf "e2e-local|playwright|pg-broker"' "pass"
 
 # --- ps 系を含まないコマンド（引数・語の一部・別ツールのサブコマンド）→ 素通し ---
 echo "[No ps-family command — should pass through]"
@@ -119,6 +124,7 @@ run_case "topgrade (prefix word)" 'topgrade' "pass"
 run_case "path containing top" 'cat ~/notes/top' "pass"
 run_case "docker ps piped" 'docker ps | grep web' "pass"
 run_case "ps inside single quotes" "git commit -m 'fix: use /bin/ps aux | head'" "pass"
+run_case "ps inside double-quoted search pattern" 'git grep -E "heroku (apps|git|ps|addons)"' "pass"
 run_case "ps in quoted heredoc body" $'gh pr create --body-file - <<\'EOF\'\nps aux | head は deny される\n`ps aux`\nEOF' "pass"
 
 echo ""
