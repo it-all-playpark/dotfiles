@@ -65,7 +65,7 @@ permissions.deny 側の規則は 2026-08-16 に撤去: `Bash(git push *:main)` �
 コマンド側で避ける:
 - bg セッションでも一時ファイルは `$TMPDIR`。`$CLAUDE_JOB_DIR/tmp` は system prompt が案内しても書けない（`~/.claude/jobs` は組み込みガードで write deny）
 - process substitution `<(…)` は使わない（`/dev/fd/*` が塞がれる）。tempfile に落としてから渡す
-- `.env.*.example` は Read ツールで読む（Bash からは sandbox が拒否する）。permissions.deny の `Read(./.env.*)` は sandbox の読み取り拒否に入るが、除外の `Read(!.env.*.example)` は sandbox では効かないので、rg / wc / cat 等で読むと `Operation not permitted` になる
+- `.env.*.example` は Read ツールで読む（`.env.example` も同じ。Bash からは sandbox が拒否する）。permissions.deny の `Read(./.env.*)` は sandbox の読み取り拒否に入るが、除外の `Read(!.env.*.example)` / `Read(!.env.example)` は sandbox では効かないので、rg / wc / cat 等で読むと `Operation not permitted` になる
 - Bash から書けない場所。編集は Edit / Write ツールで行う:
   - sandbox 外で実行されるので書き換えが脱出口になる: dotfiles メインチェックアウトの `claude-code/bin` / `claude-code/hooks`、全 repo の `.husky`・`.githooks`（dotfiles の 2 つは worktree 側なら Bash でも書ける）
   - Claude Code が読み込む指示なので、書き換えると次の session（無人の定期タスクを含む）の振る舞いが変わる: 全 repo の `.claude/skills` と、作業中の repo とその上位の `.claude/skills`・`.claude/hooks`・`.claude/agents`・`.claude/commands`（組み込み保護で設定では外せない。worktree でも同じ）

@@ -65,6 +65,16 @@ else
   FAILED=1
 fi
 
+# gitignore の否定は「それより前の deny」だけを除外し、.env.*.example は .env.example に一致しない（.env. の後にもう 1 語要る）ので両方要る
+# shellcheck disable=SC2016 # 意図的: $d / $base / $i は jq の変数
+if jq -e '.permissions.deny as $d | ($d | index("Read(./.env.*)")) as $base
+    | all("Read(!.env.*.example)", "Read(!.env.example)"; . as $r | ($d | index($r)) as $i | $i != null and $i > $base)' "${SETTINGS}" >/dev/null; then
+  echo "  PASS: settings.json で見本ファイル（.env.example・.env.*.example）が Read の拒否から外れている"
+else
+  echo "  FAIL: settings.json で見本ファイル（.env.example・.env.*.example）の除外が Read(./.env.*) の後に無い"
+  FAILED=1
+fi
+
 sandbox_section="$(awk '/^## Sandbox$/ { in_s = 1; next } /^## / { in_s = 0 } in_s' "${REPO_ROOT}/claude-code/RULES.md")"
 # shellcheck disable=SC2016 # 意図的: RULES.md のバッククォートを文字列として探す
 if grep -qF -- '- `.env.*.example` は Read ツールで読む' <<<"${sandbox_section}"; then
