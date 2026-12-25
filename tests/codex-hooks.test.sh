@@ -134,6 +134,42 @@ else
   fail "posttool secret mask passes output without secrets" "rc=$posttool_clean_rc output=$posttool_clean_out"
 fi
 
+# secret_mask_patterns_match_claude: Codex の検知パターンが Claude 用（playpark-core）と同じかを比べる。
+# 秘密とみなすものを片方だけ直すと、もう片方の出力に秘密が素通しになるため。Codex と Claude の hook は返し方が違うので
+# スクリプトは分けたまま、perl の置換の本体（コメントと空行を除く）だけを比べる。
+SKILLS_PLUGINS_DIR="${SKILLS_PLUGINS_DIR:-${HOME}/ghq/github.com/it-all-playpark/claude-plugins/plugins}"
+# mask_patterns <file>: mask_text の perl -0777 -pe '...' の中身を、行頭の空白・コメント行・空行を除いて出す
+mask_patterns() {
+  awk -v q="'" '$0 ~ "perl -0777 -pe " q "$" { f = 1; next } f && $0 ~ "^[[:space:]]*" q "$" { exit } f' "$1" |
+    sed -E 's/^[[:space:]]+//; /^#/d; /^$/d'
+}
+
+if [[ -z $(mask_patterns "$HOOK_DIR/posttool-secret-mask.sh") ]]; then
+  fail "secret mask patterns are extractable" "no perl substitutions found in $HOOK_DIR/posttool-secret-mask.sh"
+else
+  pass "secret mask patterns are extractable"
+fi
+
+claude_mask="$SKILLS_PLUGINS_DIR/playpark-core/hooks/posttool-secret-mask.sh"
+if [[ -f $claude_mask ]]; then
+  if diff_out=$(diff <(mask_patterns "$claude_mask") <(mask_patterns "$HOOK_DIR/posttool-secret-mask.sh")); then
+    pass "secret mask patterns match Claude's playpark-core hook"
+  else
+    fail "secret mask patterns match Claude's playpark-core hook" "copy the patterns from $claude_mask: $diff_out"
+  fi
+else
+  echo "  SKIP: secret mask patterns match Claude's playpark-core hook ($claude_mask not found)"
+fi
+
+# 比べ方自体が食い違いを見つけることを fixture で確かめる（checkout 無しでも走る）
+fixture="$TMPROOT/mask-fixture.sh"
+sed 's/AKIA\[0-9A-Z\]{16}/AKIA[0-9A-Z]{20}/' "$HOOK_DIR/posttool-secret-mask.sh" >"$fixture"
+if ! diff -q <(mask_patterns "$fixture") <(mask_patterns "$HOOK_DIR/posttool-secret-mask.sh") >/dev/null; then
+  pass "secret mask pattern comparison detects a changed pattern"
+else
+  fail "secret mask pattern comparison detects a changed pattern" "the fixture with a changed AKIA pattern compared equal"
+fi
+
 if grep -q '^@' "$REPO_ROOT/codex/AGENTS.md"; then
   fail "codex AGENTS.md has no @import lines" "Codex does not expand @file; write the rules inline"
 else

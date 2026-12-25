@@ -20,6 +20,9 @@ fi
 
 TOOL_NAME=$(printf '%s' "$INPUT" | jq -r '.tool_name // .tool // empty' 2>/dev/null || true)
 
+# 検知パターンは claude-plugins の plugins/playpark-core/hooks/posttool-secret-mask.sh（Claude 用）の写し。
+# 秘密とみなすものは Claude と Codex で同じにする（返し方だけが違う）。パターンを足す・直すときは Claude 用を先に直して
+# ここへ写す。tests/codex-hooks.test.sh が claude-plugins の checkout と食い違いを比べる（checkout が無ければ skip）。
 mask_text() {
   perl -0777 -pe '
     s/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----/[REDACTED:PRIVATE_KEY_BLOCK]/g;
