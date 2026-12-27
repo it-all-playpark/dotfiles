@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# cloud/bin/lib/docker-vm
+# pg_broker_client.py が呼ぶ docker-vm のクラウド版。コンテナには docker が入っているが daemon は止まっているので、
+# 応答が無ければ dockerd を起動してから docker に渡す。同時に呼ばれても起動は 1 回にする（flock）。
+
+set -euo pipefail
+
+LOG="${TMPDIR:-/tmp}/cloud-dockerd.log"
+START_TIMEOUT_SECONDS=30
+
+up() { docker info >/dev/null 2>&1; }
+
+start_daemon() {
+  exec 9>"$LOG.lock"
+  flock 9
+  up && return 0
+  # 9>&-: 常駐する dockerd にロックを持たせない
+  setsid nohup dockerd >"$LOG" 2>&1 </dev/null 9>&- &
+  local deadline=$((SECONDS + START_TIMEOUT_SECONDS))
+  until up; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "docker-vm: dockerd が ${START_TIMEOUT_SECONDS} 秒以内に応答しない（$LOG）: $(tail -n 1 "$LOG")" >&2
+      return 1
+    fi
+    sleep 0.5
+  done
+}
+
+up || start_daemon
+exec docker "$@"

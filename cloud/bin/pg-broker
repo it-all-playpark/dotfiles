@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# cloud/bin/pg-broker
+# クラウドのコンテナで動く pg-broker。引数と応答の契約は Mac 版と同じで、本体（pg_broker_client.py）もそのまま使う。
+# 違いは docker-vm の実体だけ: Mac では sandbox-docker VM、ここではコンテナ内の dockerd（cloud/bin/lib/docker-vm）。
+# dev-flow の local_verify / visual_snapshots が PATH の pg-broker を呼ぶ。cloud/setup.sh が ~/.local/bin に symlink する。
+
+set -euo pipefail
+
+BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+PATH="$BIN/lib:$PATH" exec python3 -I -B "$BIN/../../home-manager/home/file/pg-broker/pg_broker_client.py" "$@"

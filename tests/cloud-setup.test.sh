@@ -8,6 +8,9 @@
 #   3. hook_files_exist           - 生成した settings の hook の command が参照するファイルが、setup 後に存在する
 #   4. keeps_existing_settings    - 既にあった settings の値（enabledPlugins）を残す
 #   5. rerun_same_result          - 再実行しても settings が変わらない
+#   6. links_pg_broker            - pg-broker が $HOME/.local/bin に入る
+#   7. pg_broker_uses_cloud_docker - symlink 越しの create / delete が cloud/bin/lib/docker-vm を通って docker を呼ぶ（docker は偽物）
+#   8. starts_daemon_when_down    - docker が応答しないときだけ dockerd を起動してから実行する
 
 set -euo pipefail
 
@@ -72,6 +75,49 @@ if HOME="$FAKE_HOME" bash "$SETUP" --denylist "$TMPROOT/denylist" >/dev/null 2>&
   pass "5_rerun_same_result"
 else
   fail "5_rerun_same_result" "settings changed on rerun"
+fi
+
+BROKER="$FAKE_HOME/.local/bin/pg-broker"
+if [ "$(readlink "$BROKER")" = "$REPO_ROOT/cloud/bin/pg-broker" ] && [ -x "$BROKER" ]; then
+  pass "6_links_pg_broker"
+else
+  fail "6_links_pg_broker" "$(ls -la "$FAKE_HOME/.local/bin" 2>&1)"
+fi
+
+# 偽の docker: daemon の状態を up ファイルで表し、呼ばれた引数を記録する。偽の dockerd は up ファイルを作る
+FAKE_BIN="$TMPROOT/bin"
+mkdir -p "$FAKE_BIN" "$TMPROOT/tmp"
+cat >"$FAKE_BIN/docker" <<FAKE
+#!/usr/bin/env bash
+if [ "\$1" = info ]; then [ -e "$TMPROOT/up" ]; exit; fi
+echo "\$*" >>"$TMPROOT/docker.log"
+FAKE
+cat >"$FAKE_BIN/dockerd" <<FAKE
+#!/usr/bin/env bash
+echo start >>"$TMPROOT/dockerd.log"
+touch "$TMPROOT/up"
+FAKE
+chmod +x "$FAKE_BIN/docker" "$FAKE_BIN/dockerd"
+
+# 該当する instance が無いので exit 1。docker ps まで届いたことを引数の記録で見る
+: >"$TMPROOT/up"
+out="$(PATH="$FAKE_BIN:$PATH" TMPDIR="$TMPROOT/tmp" "$BROKER" delete deadbeefdead 2>&1)" && rc=0 || rc=$?
+if [ "$rc" -eq 1 ] && [[ $out == *"no pg-broker instance"* ]] && grep -q '^ps ' "$TMPROOT/docker.log" && [ ! -e "$TMPROOT/dockerd.log" ]; then
+  pass "7_pg_broker_uses_cloud_docker"
+else
+  fail "7_pg_broker_uses_cloud_docker" "rc=$rc out=$out"
+fi
+
+if ! command -v flock >/dev/null 2>&1 || ! command -v setsid >/dev/null 2>&1; then
+  echo "  SKIP: 8_starts_daemon_when_down（flock / setsid が無い。クラウドの Linux コンテナだけで動く経路）"
+else
+  rm -f "$TMPROOT/up" "$TMPROOT/docker.log"
+  PATH="$FAKE_BIN:$PATH" TMPDIR="$TMPROOT/tmp" "$REPO_ROOT/cloud/bin/lib/docker-vm" ps -a >/dev/null 2>&1 || true
+  if [ "$(cat "$TMPROOT/dockerd.log" 2>/dev/null)" = start ] && grep -q '^ps -a$' "$TMPROOT/docker.log"; then
+    pass "8_starts_daemon_when_down"
+  else
+    fail "8_starts_daemon_when_down" "dockerd.log=$(cat "$TMPROOT/dockerd.log" 2>&1)"
+  fi
 fi
 
 echo ""
