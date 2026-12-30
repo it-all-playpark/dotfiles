@@ -10,7 +10,7 @@
 #   3. adds_listed_hooks_only     - 足す hook は、渡したファイル名を参照する Mac 版の hook と同じイベント・matcher・中身で、他は足さない
 #   4. keeps_current_hooks        - 今の settings にある hook は残し、その後ろに足す
 #   5. idempotent                 - 出力にもう一度当てても変わらない
-#   6. env_only_when_given        - denylist / checkout root は渡したときだけ env に入る
+#   6. env                        - dev-flow の記録の env はいつも、denylist / checkout root は渡したときだけ入る
 
 set -euo pipefail
 
@@ -51,7 +51,7 @@ else
   fail "1_keeps_current_values" "$(jq -c '.enabledPlugins' <<<"$OUT")"
 fi
 
-if [ "$(jq -c 'keys' <<<"$OUT")" = '["enabledPlugins","hooks"]' ]; then
+if [ "$(jq -c 'keys' <<<"$OUT")" = '["enabledPlugins","env","hooks"]' ]; then
   pass "2_no_mac_settings_copied"
 else
   fail "2_no_mac_settings_copied" "$(jq -c 'keys' <<<"$OUT")"
@@ -82,11 +82,11 @@ else
 fi
 
 OUT2="$(gen '{}' /x/denylist /x/repos)"
-if ! jq -e 'has("env")' <<<"$OUT" >/dev/null &&
-  [ "$(jq -c '.env' <<<"$OUT2")" = '{"PUBLIC_GUARD_DENYLIST":"/x/denylist","PUBLIC_GUARD_CHECKOUT_ROOT":"/x/repos","AGENT_WIKI_DIR":"/x/repos/agent-wiki"}' ]; then
-  pass "6_env_only_when_given"
+if [ "$(jq -c '.env' <<<"$OUT")" = '{"DEV_FLOW_TELEMETRY_TO_PR":"1"}' ] &&
+  [ "$(jq -c '.env' <<<"$OUT2")" = '{"DEV_FLOW_TELEMETRY_TO_PR":"1","PUBLIC_GUARD_DENYLIST":"/x/denylist","PUBLIC_GUARD_CHECKOUT_ROOT":"/x/repos","AGENT_WIKI_DIR":"/x/repos/agent-wiki"}' ]; then
+  pass "6_env"
 else
-  fail "6_env_only_when_given" "$(jq -c '.env' <<<"$OUT2")"
+  fail "6_env" "$(jq -c '.env' <<<"$OUT2")"
 fi
 
 echo ""

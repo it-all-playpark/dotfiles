@@ -9,7 +9,7 @@
 #
 # Mac 版の settings を丸ごとは写さない。Mac 版の permissions.deny は `gh api -X POST` や `curl` を拒否するが、
 # クラウドの gh は REST（gh api）しか通らず、PR / issue はその形で作る。plugin の有効化などクラウドの環境が
-# 書いた値（enabledPlugins など）も残す。足すのは hook と、その hook が読む env だけ。
+# 書いた値（enabledPlugins など）も残す。足すのは hook と、hook（dev-flow plugin の Stop hook を含む）が読む env だけ。
 
 # hook の command が参照する ~/.claude/hooks/ のファイル名（参照していなければ null）
 def hook_file:
@@ -28,6 +28,9 @@ def hook_file:
 | reduce ($add | to_entries[]) as $e (.;
     .hooks[$e.key] = ((.hooks[$e.key] // []) as $have
       | $have + [$e.value[] | select(. as $g | $have | index([$g]) | not)]))
+# コンテナと一緒に journal が消えるので、dev-flow の Stop hook に run の結果を PR の終端サマリーへ残させる
+# （Mac の dev-flow-health の日次ジョブが取り込む）。journal が残る Mac には置かない — 同じ run を 2 回数える
+| .env.DEV_FLOW_TELEMETRY_TO_PR = "1"
 | if $denylist != "" then .env.PUBLIC_GUARD_DENYLIST = $denylist else . end
 | if $checkout_root != "" then .env.PUBLIC_GUARD_CHECKOUT_ROOT = $checkout_root else . end
 # 共有 wiki（session-start-wiki.sh が読む）も repo の checkout と同じ場所に clone される

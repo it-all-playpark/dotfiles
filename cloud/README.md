@@ -22,8 +22,12 @@ bash "$HOME/.dotfiles-cloud/cloud/setup.sh" \
 | ファイル | 役割 |
 |---|---|
 | `setup.sh` | jq が無ければ入れ、`CLOUD_HOOKS` の hook を `~/.claude/hooks/` に symlink し、`settings.jq` で今の `~/.claude/settings.json` にその hook を足す。再実行しても同じ結果になる |
-| `settings.jq` | `claude-code/settings.json`（Mac 版）から `CLOUD_HOOKS` を参照する hook だけを、同じイベント・matcher・中身で今の settings に足す変換定義 |
+| `settings.jq` | `claude-code/settings.json`（Mac 版）から `CLOUD_HOOKS` を参照する hook だけを、同じイベント・matcher・中身で今の settings に足す変換定義。hook が読む env も足す |
 | `bin/pg-broker` | Mac 版と同じ契約の `pg-broker`（使い捨ての Postgres）。`setup.sh` が `~/.local/bin` に symlink する。本体は Mac 版の `pg_broker_client.py` で、`bin/lib/docker-vm` がコンテナ内の dockerd を必要なときに起動する。dev-flow の `local_verify`・`visual_snapshots` がクラウドでも動く |
+
+## dev-flow の記録
+
+`settings.jq` が `DEV_FLOW_TELEMETRY_TO_PR=1` を env に入れる。クラウドの journal はコンテナと一緒に消えるので、dev-flow plugin の Stop hook が run の結果（code と数だけ）を PR の終端サマリーの末尾に画面に出ない 1 行で残し、Mac の dev-flow-health の日次ジョブが取り込む。
 
 ## 効かせる hook
 

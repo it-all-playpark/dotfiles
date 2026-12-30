@@ -9,7 +9,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$REPO_ROOT/scripts/sudo-keepalive.sh"
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/sudo-keepalive-test.XXXXXX")"
-trap 'rm -rf "$TMPROOT"' EXIT
+# 最後の検証の延長のプロセスは、起動直後の 1 回の sudo をここと同時に $SUDO_LOG へ書くことがある。
+# 消している途中に書かれると rm が「Directory not empty」で落ちるので、書き終わるのを待ってもう一度消す
+cleanup() { rm -rf "$TMPROOT" 2>/dev/null || { sleep 1 && rm -rf "$TMPROOT"; }; }
+trap cleanup EXIT
 
 PASS=0
 FAIL=0
