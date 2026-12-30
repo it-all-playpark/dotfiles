@@ -16,7 +16,7 @@
 #                                           symlink は削除される
 #   5. keeps_dangling_foreign_symlink     - dotfiles 以外を指す dangling symlink は残る
 #   6. keeps_real_file                    - dotfiles に無い名前の実ファイルは残る
-#   7. links_private_config               - private repo の account-map.json・skill-config.json と
+#   7. links_private_config               - private repo の account-map.json・skill-config.json・host-exec/allow.json と
 #                                           agent-vault-gh/<account>/hosts.yml が symlink される
 #   7b. links_ssh_config_with_backup      - private repo の ssh/config が ~/.ssh/config に symlink され、
 #                                           既存の実ファイルは config.bak.<日時> に退避される
@@ -80,6 +80,7 @@ run_block() {
   env DOTFILES_CLAUDE="$dotfiles_claude" CLAUDE_DIR="$claude_dir" \
     DOTFILES_PRIVATE="$root/dotfiles-private" VAULT_GH_DIR="$root/home/.config/agent-vault-gh" \
     SKILLS_CONFIG_DIR="$root/home/.config/skills" SSH_DIR="$root/home/.ssh" \
+    HOST_EXEC_DIR="$root/home/.config/host-exec" \
     bash -c 'set -eu; source "$1"' _ "$TMPROOT/block.sh"
 }
 
@@ -101,6 +102,8 @@ echo '{"orgs":{}}' >"$DOTFILES_PRIVATE/account-map.json"
 echo '{"dev-flow":{"repos":{}}}' >"$DOTFILES_PRIVATE/skill-config.json"
 # 以前の置き場所（~/.claude/skill-config.json）に張った symlink は外れる
 ln -s "$DOTFILES_PRIVATE/skill-config.json" "$CLAUDE_DIR/skill-config.json"
+mkdir -p "$DOTFILES_PRIVATE/host-exec"
+echo '{"allow":[]}' >"$DOTFILES_PRIVATE/host-exec/allow.json"
 echo 'github.com: {}' >"$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml"
 mkdir -p "$DOTFILES_PRIVATE/ssh" "$TMPROOT/s1/home/.ssh"
 echo 'Host private' >"$DOTFILES_PRIVATE/ssh/config"
@@ -127,6 +130,7 @@ if [ -L "$CLAUDE_DIR/account-map.json" ] && [ "$(readlink "$CLAUDE_DIR/account-m
   [ -L "$TMPROOT/s1/home/.config/skills/config.json" ] &&
   [ "$(readlink "$TMPROOT/s1/home/.config/skills/config.json")" = "$DOTFILES_PRIVATE/skill-config.json" ] &&
   [ ! -e "$CLAUDE_DIR/skill-config.json" ] && [ ! -L "$CLAUDE_DIR/skill-config.json" ] &&
+  [ "$(readlink "$TMPROOT/s1/home/.config/host-exec/allow.json")" = "$DOTFILES_PRIVATE/host-exec/allow.json" ] &&
   [ -L "$VAULT_GH_DIR/client/hosts.yml" ] &&
   [ "$(readlink "$VAULT_GH_DIR/client/hosts.yml")" = "$DOTFILES_PRIVATE/agent-vault-gh/client/hosts.yml" ]; then
   pass "links_private_config"
@@ -195,7 +199,7 @@ else
 fi
 
 if [ "$s4_rc" -eq 0 ] && [ ! -e "$CLAUDE_DIR/account-map.json" ] && [ ! -L "$CLAUDE_DIR/account-map.json" ] &&
-  [ ! -e "$TMPROOT/s4/home/.config/skills" ] &&
+  [ ! -e "$TMPROOT/s4/home/.config/skills" ] && [ ! -e "$TMPROOT/s4/home/.config/host-exec" ] &&
   [ ! -e "$TMPROOT/s4/home/.config/agent-vault-gh" ] && [ ! -e "$TMPROOT/s4/home/.ssh" ]; then
   pass "skips_private_config_when_absent"
 else
