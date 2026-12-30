@@ -5,7 +5,7 @@
 #
 #   1. jq が無ければ入れる（クラウドのコンテナは root で動く前提で、apt-get に sudo を付けない）
 #   2. CLOUD_HOOKS の hook を $HOME/.claude/hooks/ に symlink する
-#   3. cloud/settings.jq で、今の $HOME/.claude/settings.json に Mac 版と同じ形でその hook を足す（他の値は変えない）
+#   3. cloud/settings.jq で、今の $HOME/.claude/settings.json に Mac 版と同じ形でその hook と、hook が読む env を足す（他の値は変えない）
 #   4. cloud/bin/pg-broker を $HOME/.local/bin に symlink する（dev-flow の local_verify / visual_snapshots が使う）
 #
 # Usage: bash cloud/setup.sh [--denylist <path>] [--checkout-root <dir>]

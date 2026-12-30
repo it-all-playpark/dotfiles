@@ -49,12 +49,12 @@ git init --quiet "${WIKI}"
 git init --quiet "${UPSTREAM}"
 mkdir -p "$(dirname "${UPSTREAM}/${DAILY}")"
 
-# release <version>: 版・cwd・commit・引数を ARGS_FILE に書く daily.sh を upstream の main に commit する
+# release <version>: 版・cwd・commit・クラウドの run を取り込むか・引数を ARGS_FILE に書く daily.sh を upstream の main に commit する
 release() {
   {
     echo '#!/usr/bin/env bash'
     # shellcheck disable=SC2016,SC2028 # daily.sh に書く本文なので展開しない
-    echo 'printf "%s\n" '"$1"' "$(pwd -P)" "${DEV_FLOW_HEALTH_COMMIT}" "$@" >"${ARGS_FILE}"; exit "${DAILY_EXIT:-0}"'
+    echo 'printf "%s\n" '"$1"' "$(pwd -P)" "${DEV_FLOW_HEALTH_COMMIT}" "remote=${DEV_FLOW_HEALTH_REMOTE_RUNS:-0}" "$@" >"${ARGS_FILE}"; exit "${DAILY_EXIT:-0}"'
   } >"${UPSTREAM}/${DAILY}"
   git -C "${UPSTREAM}" add -A
   git -C "${UPSTREAM}" commit --quiet -m "$1"
@@ -70,7 +70,7 @@ launch() {
   env TMPDIR="${TMPROOT}/tmp" ARGS_FILE="${ARGS}" DEV_FLOW_HEALTH_REPO="${REPO}" CLAUDE_JOURNAL_DIR="${JOURNAL}" "$@" \
     bash "${LAUNCHER}" "${mode}" >/dev/null 2>&1 || echo "exit=$?"
   if [ -f "${ARGS}" ]; then
-    tail -n +4 "${ARGS}" | tr '\n' ' '
+    tail -n +5 "${ARGS}" | tr '\n' ' '
   else
     echo "<none>"
   fi
@@ -91,10 +91,12 @@ git clone --quiet "${UPSTREAM}" "${REPO}"
 check "daily_passes_wiki_dir_when_wiki_is_a_checkout" \
   "$(launch daily AGENT_WIKI_DIR="${WIKI}")" "--repo ${REPO} --wiki-dir ${WIKI} "
 check "daily_runs_in_the_checkout" "$(sed -n 2p "${ARGS}")" "$(cd "${REPO}" && pwd -P)"
+check "daily_collects_remote_runs" "$(sed -n 4p "${ARGS}")" "remote=1"
 check "daily_omits_wiki_dir_without_wiki_checkout" \
   "$(launch daily AGENT_WIKI_DIR="${TMPROOT}/no-wiki")" "--repo ${REPO} "
 check "watch_passes_journal_dir_and_no_wiki" \
   "$(launch watch AGENT_WIKI_DIR="${WIKI}")" "--repo ${REPO} --journal-dir ${JOURNAL} "
+check "watch_does_not_collect_remote_runs" "$(sed -n 4p "${ARGS}")" "remote=0"
 
 # 作業中の branch と未 commit の変更がある checkout でも、origin/main の版を動かし、作業ツリーは変えない
 git -C "${REPO}" checkout --quiet -b work
