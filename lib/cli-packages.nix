@@ -55,7 +55,7 @@ with pkgs;
   hyperfine # 統計的に妥当なベンチマーク CLI。性能主張を計測で裏付ける (Evidence > assumptions)
   mariadb
   marp-cli
-  netlify-cli
+  # netlify-cli # 未使用。依存の unix-dgram が Node 26 でビルドできない (NixOS/nixpkgs#607840)。使うときは merge 後に戻す
   opentofu
   postgresql_17
   procs
