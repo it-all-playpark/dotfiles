@@ -154,6 +154,7 @@ in
       CLAUDE_DIR="${config.home.homeDirectory}/.claude"
       VAULT_GH_DIR="${config.home.homeDirectory}/.config/agent-vault-gh"
       SKILLS_CONFIG_DIR="${config.home.homeDirectory}/.config/skills"
+      HOST_EXEC_DIR="${config.home.homeDirectory}/.config/host-exec"
       SSH_DIR="${config.home.homeDirectory}/.ssh"
 
       # dotfiles が存在しない場合はスキップ（初回セットアップ時などを考慮）
@@ -205,6 +206,11 @@ in
           mkdir -p "$SKILLS_CONFIG_DIR"
           ln -sf "$DOTFILES_PRIVATE/skill-config.json" "$target"
         fi
+      fi
+      # - host-exec/allow.json: host-exec が承認を聞かずに実行するコマンド（取引先の検証環境のアプリ名が入る）
+      if [ -f "$DOTFILES_PRIVATE/host-exec/allow.json" ]; then
+        mkdir -p "$HOST_EXEC_DIR"
+        ln -sf "$DOTFILES_PRIVATE/host-exec/allow.json" "$HOST_EXEC_DIR/allow.json"
       fi
       target="$CLAUDE_DIR/account-map.json"
       if [ -f "$target" ] && [ ! -L "$target" ]; then

@@ -133,6 +133,7 @@ public 側には汎用名（`acme-corp` / `client-account`）の例だけを置�
 | `agent-vault-gh/<account>/hosts.yml` | `home-manager/home/file/agent-vault-gh.example/` | activation が `~/.config/agent-vault-gh/<account>/` に symlink（`main` はこの repo から home.file で配る） |
 | `agent-vault/sync-gh-accounts` | — | `bin/agent-vault-sync-gh` が main に加えて写すアカウント |
 | `skill-config.json` | — | activation が `~/.config/skills/config.json` に symlink（skill の user 設定。dev-flow の repo 別設定 `"dev-flow".repos["<owner>/<repo>"]` 等。そこに実ファイルがあれば警告して張らない） |
+| `host-exec/allow.json` | — | activation が `~/.config/host-exec/allow.json` に symlink（host-exec が承認を聞かずに実行するコマンド。形は claude-plugins の README。Claude が自分で許可を足せないよう、main checkout のファイルは settings.json の `denyWrite` と `Edit` の deny で守る） |
 
 新しいマシンでは `ghq get it-all-playpark/dotfiles-private` してから `nix run .#update` する。
 checkout があれば `tests/agent-vault.test.sh` は本物の整合も確かめる。
