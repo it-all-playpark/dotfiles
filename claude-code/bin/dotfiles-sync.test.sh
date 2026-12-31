@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # claude-code/bin/dotfiles-sync.test.sh
-# dotfiles のメイン checkout を origin/main まで fast-forward する dotfiles-sync のテスト。
+# dotfiles と dotfiles-private のメイン checkout を origin/main まで fast-forward する dotfiles-sync のテスト。
 #
 # Usage: bash claude-code/bin/dotfiles-sync.test.sh
 #
@@ -62,9 +62,12 @@ push_change() {
   git -C "$PUSHER" push -q origin main
 }
 
+# PRIVATE: dotfiles-private 役の checkout。既定は存在しないパス（1〜6 は dotfiles だけを見る）
+PRIVATE="$TMPROOT/no-private"
+
 run_sync() {
   set +e
-  DOTFILES_SYNC_REPO="$REPO" bash "$SYNC" >"$TMPROOT/out" 2>"$TMPROOT/err"
+  DOTFILES_SYNC_REPO="$REPO" DOTFILES_SYNC_PRIVATE_REPO="$PRIVATE" bash "$SYNC" >"$TMPROOT/out" 2>"$TMPROOT/err"
   RC=$?
   set -e
   OUT="$(cat "$TMPROOT/out")"
@@ -182,6 +185,86 @@ if [ "$RC" -ne 0 ] && [ "$before" = "$after" ] && [[ $ERR == *"分岐"* ]]; then
   pass "06_diverged_stops_without_changes"
 else
   fail "06_diverged_stops_without_changes" "rc=$RC before=[$before] after=[$after] err=$ERR"
+fi
+
+# setup_pair <name>: dotfiles 役（REPO / PUSHER）と dotfiles-private 役（PRIVATE / PRIVATE_PUSHER）を作り、
+# どちらの origin にも未取り込みの commit を足す
+setup_pair() {
+  setup_case "$1-private"
+  push_change a.txt private-a2
+  PRIVATE="$REPO"
+  PRIVATE_PUSHER="$PUSHER"
+  setup_case "$1"
+  push_change a.txt a2
+}
+
+synced() { # synced <checkout> <pusher>
+  [ "$(git -C "$1" rev-parse HEAD)" = "$(git -C "$2" rev-parse HEAD)" ]
+}
+
+# ---------------------------------------------------------------------------
+# 7. dotfiles と dotfiles-private の両方を取り込む
+# ---------------------------------------------------------------------------
+setup_pair both
+run_sync
+if [ "$RC" -eq 0 ] && synced "$REPO" "$PUSHER" && synced "$PRIVATE" "$PRIVATE_PUSHER" &&
+  [ "$(cat "$PRIVATE/a.txt")" = private-a2 ]; then
+  pass "07_syncs_both_repos"
+else
+  fail "07_syncs_both_repos" "rc=$RC out=$OUT err=$ERR"
+fi
+
+# ---------------------------------------------------------------------------
+# 8. dotfiles-private の checkout が無ければ、その旨を出して dotfiles だけを取り込み 0 で終わる
+# ---------------------------------------------------------------------------
+setup_pair no-private
+PRIVATE="$TMPROOT/no-private-checkout"
+run_sync
+if [ "$RC" -eq 0 ] && synced "$REPO" "$PUSHER" && [[ $OUT == *"dotfiles-private: "*"飛ばした"* ]]; then
+  pass "08_missing_private_is_skipped"
+else
+  fail "08_missing_private_is_skipped" "rc=$RC out=$OUT err=$ERR"
+fi
+
+# ---------------------------------------------------------------------------
+# 9. dotfiles-private の fetch に失敗しても dotfiles は取り込み、非 0 で終わって失敗した repo を出す
+# ---------------------------------------------------------------------------
+setup_pair private-fetch-fails
+git -C "$PRIVATE" remote set-url origin "$TMPROOT/does-not-exist.git"
+private_before="$(git -C "$PRIVATE" rev-parse HEAD)"
+run_sync
+if [ "$RC" -ne 0 ] && synced "$REPO" "$PUSHER" && [ "$(git -C "$PRIVATE" rev-parse HEAD)" = "$private_before" ] &&
+  [[ $ERR == *"dotfiles-private: fetch に失敗した"* ]]; then
+  pass "09_private_fetch_failure_keeps_dotfiles_sync"
+else
+  fail "09_private_fetch_failure_keeps_dotfiles_sync" "rc=$RC out=$OUT err=$ERR"
+fi
+
+# ---------------------------------------------------------------------------
+# 10. dotfiles が止まっても dotfiles-private は取り込み、非 0 で終わる
+# ---------------------------------------------------------------------------
+setup_pair dotfiles-stops
+echo local >"$REPO/a.txt"
+run_sync
+if [ "$RC" -ne 0 ] && ! synced "$REPO" "$PUSHER" && [ "$(cat "$REPO/a.txt")" = local ] &&
+  synced "$PRIVATE" "$PRIVATE_PUSHER"; then
+  pass "10_dotfiles_stop_keeps_private_sync"
+else
+  fail "10_dotfiles_stop_keeps_private_sync" "rc=$RC out=$OUT err=$ERR"
+fi
+
+# ---------------------------------------------------------------------------
+# 11. dotfiles-private が別 branch なら、その checkout を変えずに非 0 で終わる
+# ---------------------------------------------------------------------------
+setup_pair private-branch
+git -C "$PRIVATE" switch -q -c feature
+private_before="$(git -C "$PRIVATE" rev-parse HEAD)"
+run_sync
+if [ "$RC" -ne 0 ] && synced "$REPO" "$PUSHER" && [ "$(git -C "$PRIVATE" rev-parse HEAD)" = "$private_before" ] &&
+  [ "$(git -C "$PRIVATE" symbolic-ref --short HEAD)" = feature ] && [[ $ERR == *"dotfiles-private: "*"'feature'"* ]]; then
+  pass "11_private_on_other_branch_stops"
+else
+  fail "11_private_on_other_branch_stops" "rc=$RC out=$OUT err=$ERR"
 fi
 
 # --- Summary ---------------------------------------------------------------

@@ -19,7 +19,7 @@ claude-code/
 ├── bin/                  # gh / gcloud / tofu の cwd 連動アカウント shim（account-exec + symlink の gh / gcloud / tofu）、
 │                         # 本体の上流 proxy を agent-vault に向ける claude wrapper、
 │                         # agent-vault-sync-gh（gh の token を agent-vault に写す）、wt-add（worktree 作成）、
-│                         # dotfiles-sync（merge 後にメイン checkout を origin/main まで fast-forward）、
+│                         # dotfiles-sync（merge 後に dotfiles と dotfiles-private のメイン checkout を origin/main まで fast-forward）、
 │                         # dotfiles-apply（取り込んだ設定を home-manager / nix-darwin に反映。flake.lock は更新しない）
 └── hooks/                # SessionStart / PreCompact / Pre|PostToolUse / PostToolUseFailure /
                           # PermissionRequest / Stop スクリプト
@@ -136,6 +136,7 @@ public 側には汎用名（`acme-corp` / `client-account`）の例だけを置�
 | `host-exec/allow.json` | — | activation が `~/.config/host-exec/allow.json` に symlink（host-exec が承認を聞かずに実行するコマンド。形は claude-plugins の README。Claude が自分で許可を足せないよう、main checkout のファイルは settings.json の `denyWrite` と `Edit` の deny で守る） |
 
 新しいマシンでは `ghq get it-all-playpark/dotfiles-private` してから `nix run .#update` する。
+merge した変更は `dotfiles-sync` が dotfiles と一緒に取り込む。symlink 済みのファイルはその時点で効き、新しく足したファイルは次の activation で張られる。
 checkout があれば `tests/agent-vault.test.sh` は本物の整合も確かめる。
 
 ### マップの編集（`account-map.json`）
