@@ -1,6 +1,6 @@
 # cloud/
 
-Claude Code のクラウドセッション（claude.ai/code）で、dotfiles の安全用の hook と `pg-broker` を使えるようにする setup。クラウドのコンテナは毎回まっさらなので、環境の setup スクリプトから dotfiles を clone して `cloud/setup.sh` を呼ぶ。
+Claude Code のクラウドセッション（claude.ai/code）で、dotfiles の安全用の hook・全 repo に効く規則・`pg-broker` を使えるようにする setup。クラウドのコンテナは毎回まっさらなので、環境の setup スクリプトから dotfiles を clone して `cloud/setup.sh` を呼ぶ。
 
 Mac 版の settings（`claude-code/settings.json`）は丸ごとは写さない。Mac 版の `permissions.deny` は `gh api -X POST` や `curl` を拒否するが、クラウドの gh は REST（`gh api`）しか通らず、PR / issue はその形で作るため。plugin の有効化などクラウドの環境が書いた値もそのまま残す。
 
@@ -22,6 +22,7 @@ bash "$HOME/.dotfiles-cloud/cloud/setup.sh" \
 | ファイル | 役割 |
 |---|---|
 | `setup.sh` | jq が無ければ入れ、`CLOUD_HOOKS` の hook を `~/.claude/hooks/` に symlink し、`settings.jq` で今の `~/.claude/settings.json` にその hook を足す。再実行しても同じ結果になる |
+| `../claude-code/rules/*.md` | 全 repo に効く規則（PR の本文の書き方）。`setup.sh` が `~/.claude/rules/` に symlink する。`RULES.md` は Mac の sandbox の規則が大半なので入れない |
 | `settings.jq` | `claude-code/settings.json`（Mac 版）から `CLOUD_HOOKS` を参照する hook だけを、同じイベント・matcher・中身で今の settings に足す変換定義。hook が読む env も足す |
 | `bin/pg-broker` | Mac 版と同じ契約の `pg-broker`（使い捨ての Postgres）。`setup.sh` が `~/.local/bin` に symlink する。本体は Mac 版の `pg_broker_client.py` で、`bin/lib/docker-vm` がコンテナ内の dockerd を必要なときに起動する。dev-flow の `local_verify`・`visual_snapshots` がクラウドでも動く |
 

@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # home-manager/lib/claude-code-symlinks.sh
-# dotfiles の claude-code/ にある指示書・hooks・bin を ~/.claude/ 配下へ symlink する処理。
+# dotfiles の claude-code/ にある指示書・rules・hooks・bin を ~/.claude/ 配下へ symlink する処理。
 # home-manager の activation（home-manager/home/default.nix の setupClaudeCode）が、
 # 次の変数を決めたうえで source する:
 #   DOTFILES_CLAUDE     - dotfiles の claude-code/ の絶対パス（symlink 元）
 #   CLAUDE_DIR          - ~/.claude の絶対パス（symlink 先。作成済みであること）
-# tests/claude-hooks-symlink.test.sh と tests/claude-bin-symlink.test.sh がマーカーで区間を抜き出して検証する。
+# tests/pr-body-rule.test.sh・tests/claude-hooks-symlink.test.sh と tests/claude-bin-symlink.test.sh がマーカーで区間を抜き出して検証する。
 
 # markdown files へのシンボリックリンク
 for f in CLAUDE.md RULES.md FLAGS.md README.md; do
@@ -37,6 +37,28 @@ for f in "$DOTFILES_CLAUDE"/MODE_*.md; do
     ln -sf "$f" "$target"
   fi
 done
+
+# rules-symlink: begin
+# 全 repo に効く規則（rules/*.md）を ~/.claude/rules/ へ symlink。
+# dotfiles 側で削除された規則の dangling symlink は掃除する（dotfiles/claude-code/rules を指すものだけ対象）
+if [ -d "$DOTFILES_CLAUDE/rules" ]; then
+  mkdir -p "$CLAUDE_DIR/rules"
+
+  for t in "$CLAUDE_DIR"/rules/*; do
+    if [ -L "$t" ] && [ ! -e "$t" ]; then
+      case "$(readlink "$t")" in
+      "$DOTFILES_CLAUDE"/rules/*) rm -f "$t" ;;
+      esac
+    fi
+  done
+
+  for f in "$DOTFILES_CLAUDE"/rules/*.md; do
+    if [ -f "$f" ]; then
+      ln -sfn "$f" "$CLAUDE_DIR/rules/$(basename "$f")"
+    fi
+  done
+fi
+# rules-symlink: end
 
 # hooks-symlink: begin
 # hooks ディレクトリ内のスクリプトへのシンボリックリンク

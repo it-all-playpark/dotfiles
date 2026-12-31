@@ -13,6 +13,7 @@ claude-code/
 ├── README.md             # このファイル
 ├── CLAUDE.md             # global Claude Code instructions（RULES.md を import）
 ├── RULES.md              # 振る舞いのルール（engineering / subagent / tool routing / git / sandbox）
+├── rules/                # 全 repo に効く規則。Mac とクラウドの両方で読む（PR の本文の書き方。Codex は codex/AGENTS.md に同じ文）
 ├── settings.json         # permissions（allow/deny）+ hooks 設定 + env
 ├── container.settings.json  # hermes コンテナで /root/.claude/settings.json として mount する settings
 ├── account-map.example.json  # gh / gcloud / tofu の org → アカウントマップの例（本物は dotfiles-private。下記）
@@ -38,7 +39,7 @@ hook が強制していることは書かない。強調（IMPORTANT / 絵文字
 1. `~/.claude/` ディレクトリ作成（無ければ）
 2. `settings.json` を symlink
 3. `CLAUDE.md` / `RULES.md` / `FLAGS.md` / `README.md` を symlink（存在するもののみ）
-4. `MCP_*.md` / `MODE_*.md` ファイルがあれば symlink
+4. `MCP_*.md` / `MODE_*.md` ファイルがあれば symlink。`rules/*.md` を `~/.claude/rules/` に symlink
 5. `hooks/*.{py,sh}` を `~/.claude/hooks/` に symlink（`*.test.sh` は除外）
 6. `bin/*` を `~/.claude/bin/` に symlink（`*.test.sh` は除外。`bin/gh` / `bin/gcloud` / `bin/tofu` は repo 内で
    `account-exec` への symlink なので `~/.claude/bin/gh` → `bin/gh` → `account-exec` の 2 段になる）
