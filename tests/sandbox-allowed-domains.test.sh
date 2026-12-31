@@ -35,6 +35,9 @@
 # issue #478: sandbox 内の `playwright install` はブラウザを cdn.playwright.dev から取り、sandbox が
 # `host is not on the allow list` で拒否していた。実測で拒否されたこの 1 ホストだけを完全一致で足し、
 # *.playwright.dev や予備の配布元（ミラー）は足さない。
+#
+# shift-bud の staging の画面確認: sandbox 内のブラウザは起動するが接続が拒否され、毎回 host-exec の承認が要っていた
+# （30 日で 101 回）。staging の 4 つだけを足し、本番が入る *.shift-bud.com にはしない。
 
 set -euo pipefail
 
@@ -179,11 +182,23 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# shift_bud_staging_only: shift-bud.com のエントリは staging の 4 つだけ（本番を開かない）
+# ---------------------------------------------------------------------------
+echo "- shift_bud_staging_only"
+want='["*.preview.shift-bud.com","api-staging.shift-bud.com","lp-staging.shift-bud.com","preview.shift-bud.com"]'
+got="$(jq -c '[.sandbox.network.allowedDomains[] | select(endswith("shift-bud.com"))] | sort' "${SETTINGS}")"
+if [ "${got}" = "${want}" ]; then
+  pass "shift_bud_staging_only"
+else
+  fail "shift_bud_staging_only" "got=${got} want=${want}"
+fi
+
+# ---------------------------------------------------------------------------
 # wildcard_entries_fixed: wildcard（*.）のエントリはこの一覧だけ。サブドメインをまとめて開くので、
 # 増やすときはここも直して、その理由を PR で確かめる
 # ---------------------------------------------------------------------------
 echo "- wildcard_entries_fixed"
-want='["*.amazonaws.com","*.cachix.org","*.githubusercontent.com","*.googleapis.com","*.npmjs.org"]'
+want='["*.amazonaws.com","*.cachix.org","*.githubusercontent.com","*.googleapis.com","*.npmjs.org","*.preview.shift-bud.com"]'
 got="$(jq -c '[.sandbox.network.allowedDomains[] | select(startswith("*."))] | sort' "${SETTINGS}")"
 if [ "${got}" = "${want}" ]; then
   pass "wildcard_entries_fixed"
