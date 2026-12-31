@@ -7,6 +7,7 @@
 #   2. CLOUD_HOOKS の hook を $HOME/.claude/hooks/ に symlink する
 #   3. cloud/settings.jq で、今の $HOME/.claude/settings.json に Mac 版と同じ形でその hook と、hook が読む env を足す（他の値は変えない）
 #   4. cloud/bin/pg-broker を $HOME/.local/bin に symlink する（dev-flow の local_verify / visual_snapshots が使う）
+#   5. claude-code/rules/*.md（全 repo に効く規則）を $HOME/.claude/rules/ に symlink する
 #
 # Usage: bash cloud/setup.sh [--denylist <path>] [--checkout-root <dir>]
 #   --denylist       public repo guard の denylist（dotfiles-private の public-guard/denylist）。無いと固有語は検査しない
@@ -70,3 +71,9 @@ cmp -s "$generated" "$settings" 2>/dev/null || cp "$generated" "$settings"
 # 4. pg-broker
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$DOTFILES/cloud/bin/pg-broker" "$HOME/.local/bin/pg-broker"
+
+# 5. rules
+mkdir -p "$CLAUDE_DIR/rules"
+for f in "$DOTFILES"/claude-code/rules/*.md; do
+  ln -sfn "$f" "$CLAUDE_DIR/rules/$(basename "$f")"
+done
