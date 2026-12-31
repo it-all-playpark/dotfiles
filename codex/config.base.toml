@@ -41,6 +41,10 @@ extends = ":workspace"
 "~/ghq/github.com/it-all-playpark/dotfiles/claude-code/bin" = "read"
 "~/ghq/github.com/it-all-playpark/dotfiles/claude-code/hooks" = "read"
 "~/ghq/github.com/it-all-playpark/dotfiles/codex" = "read"
+# Commands Claude's host-exec runs without approval, outside the sandbox: adding
+# one here would let Codex have Claude run it unasked.
+"~/.config/host-exec" = "read"
+"~/ghq/github.com/it-all-playpark/dotfiles-private/host-exec" = "read"
 # Shared wiki for Claude and Codex (claude-code/hooks/session-start-wiki.sh loads its
 # index at session start). Codex writes pages there and pushes to its main.
 "~/ghq/github.com/it-all-playpark/agent-wiki" = "write"
