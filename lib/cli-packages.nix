@@ -50,6 +50,7 @@ with pkgs;
   duckdb # CSV/Parquet/巨大 JSON を SQL で集計・抽出。AI agent がデータファイルを全読みせず必要行だけ取り出す
   fastfetch
   ffmpeg
+  google-clasp # Google Apps Script の CLI（コマンド名は clasp）。nixpkgs の `clasp` は別物（ASP ソルバー、clingo に改名済み）
   google-cloud-sql-proxy # Cloud SQL Auth Proxy v2。Claude Code sandbox からは excludedCommands で非 sandbox 実行し、mysql/mysqldump は 127.0.0.1 経由で接続
   herdr
   heroku
